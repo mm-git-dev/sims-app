@@ -507,18 +507,35 @@
     $('#root').innerHTML = '<div style="max-width:520px;margin:0 auto;padding:20px" class="center"><h2>' + esc(name) + '</h2><p><span class="spinner"></span></p><p class="muted" id="lmsg">Logging in…</p></div>';
     api('requestLogin', { name: name, deviceId: deviceId(), deviceInfo: deviceInfo() }, { quiet: true }).then(function (r) {
       if (r.status === 'approved') return startSession(r.token);
-      $('#lmsg').innerHTML = 'Waiting for the admin to approve this login…<br><button class="btn" id="cancelLogin" style="margin-top:16px">Cancel</button>';
-      $('#cancelLogin').onclick = function () { clearTimeout(pollTimer); showLogin(); };
-      (function poll() {
-        pollTimer = setTimeout(function () {
-          api('loginStatus', { reqId: r.reqId, secret: r.secret }, { quiet: true }).then(function (s) {
-            if (s.status === 'approved') { startSession(s.token); setTimeout(function () { api('labelWindow', { deviceId: deviceId() }, { quiet: true }).catch(function () { }); }, 1500); }
-            else if (s.status === 'rejected') showLogin('The admin did not approve this login.');
-            else poll();
-          }).catch(function () { poll(); });
-        }, 3000);
-      })();
+      ls('sims.pend', JSON.stringify({ name: name, reqId: r.reqId, secret: r.secret, at: Date.now() }));
+      waitForApproval(name, r.reqId, r.secret);
     }).catch(function (e) { showLogin(e.message); });
+  }
+  // Waiting for the Admin's tap. The request is kept on the device, so if the phone freezes or reloads this page while the Admin
+  // is in Telegram, coming back carries on waiting instead of starting again. Also checks the moment the page comes back to the front.
+  var waitNow = null;
+  function waitForApproval(name, reqId, secret) {
+    $('#root').innerHTML = '<div style="max-width:520px;margin:0 auto;padding:20px" class="center"><h2>' + esc(name) + '</h2><p><span class="spinner"></span></p><p class="muted" id="lmsg">Waiting for the admin to approve this login…<br><button class="btn" id="cancelLogin" style="margin-top:16px">Cancel</button></p></div>';
+    var busy = false, ended = false;
+    function end() { ended = true; waitNow = null; clearTimeout(pollTimer); ls('sims.pend', null); }
+    $('#cancelLogin').onclick = function () { end(); showLogin(); };
+    function check() {
+      if (ended || busy) return; busy = true; clearTimeout(pollTimer);
+      api('loginStatus', { reqId: reqId, secret: secret }, { quiet: true }).then(function (s) {
+        busy = false; if (ended) return;
+        if (s.status === 'approved') { end(); startSession(s.token); setTimeout(function () { api('labelWindow', { deviceId: deviceId() }, { quiet: true }).catch(function () { }); }, 1500); }
+        else if (s.status === 'rejected') { end(); showLogin('The admin did not approve this login.'); }
+        else if (s.status === 'expired') { end(); showLogin('This login was approved but not collected in time. Tap your name again.'); }
+        else pollTimer = setTimeout(check, 3000);
+      }).catch(function () { busy = false; if (!ended) pollTimer = setTimeout(check, 3000); });
+    }
+    waitNow = check; pollTimer = setTimeout(check, 1500);
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && waitNow) waitNow(); });
+  function resumeWaiting() {
+    var p = null; try { p = JSON.parse(ls('sims.pend') || 'null'); } catch (e) { p = null; }
+    if (!p || Date.now() - p.at > 10 * 60000) { ls('sims.pend', null); return false; }
+    waitForApproval(p.name, p.reqId, p.secret); return true;
   }
   function startSession(token) {
     App.token = token; ls('sims.token', token);
@@ -828,7 +845,7 @@
     var t = ls('sims.token'), me = null; try { me = JSON.parse(ls('sims.me') || 'null'); } catch (e) {}
     var r = parseHash();
     if (PUBLIC[r.name]) { route(); return; }
-    if (!t) { showLogin(); return; }
+    if (!t) { if (!resumeWaiting()) showLogin(); return; }
     App.token = t;
     if (me) { App.me = me; boot2(); }  // instant start from the last known state; refreshed below
     api('me', {}, { quiet: false }).then(function (m) { var first = !App.me; applyMe(m); if (first) return boot2(); renderShell(); refreshMenu(); }).catch(function (e) {
