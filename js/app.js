@@ -110,6 +110,8 @@
         if (j.ok) return j.data;
         var e = new Error(j.error || 'Error'); e.code = j.code;
         if (!opts.quiet) {
+          // a first 'please log in' is double-checked once before the phone forgets the login (a passing server hiccup must not log anyone out)
+          if (j.code === 'auth' && App.token && !opts.retried) return new Promise(function (res) { setTimeout(res, 1500); }).then(function () { return api1(action, args, Object.assign({}, opts, { retried: true })); });
           if (j.code === 'takeover' || j.code === 'auth' && App.token) { endSession(j.error, j.code === 'takeover'); }
         }
         throw e;
@@ -118,6 +120,7 @@
   App.api = api;
 
   function endSession(msg, takeover) {
+    ls('sims.why', (msg || 'logged out') + ' (' + new Date().toISOString().slice(0, 16) + ' UTC)');
     App.token = ''; ls('sims.token', null); App.me = null; clearCaches();
     showLogin(msg);
   }
@@ -505,7 +508,7 @@
   }
   function login(name) {
     $('#root').innerHTML = '<div style="max-width:520px;margin:0 auto;padding:20px" class="center"><h2>' + esc(name) + '</h2><p><span class="spinner"></span></p><p class="muted" id="lmsg">Logging in…</p></div>';
-    api('requestLogin', { name: name, deviceId: deviceId(), deviceInfo: deviceInfo() }, { quiet: true }).then(function (r) {
+    api('requestLogin', { name: name, deviceId: deviceId(), deviceInfo: deviceInfo(), why: ls('sims.why') || (ls('sims.names') ? 'no saved login found (browser data may have been cleared)' : 'first visit') }, { quiet: true }).then(function (r) {
       if (r.status === 'approved') return startSession(r.token);
       ls('sims.pend', JSON.stringify({ name: name, reqId: r.reqId, secret: r.secret, at: Date.now() }));
       waitForApproval(name, r.reqId, r.secret);
