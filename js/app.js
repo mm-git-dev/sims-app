@@ -626,7 +626,7 @@
     q = q.replace(/[ \t]+/g, '');
     var full = anyone || App.can('searchDockets');
     if ((!full && !App.can('docketGrn')) || !App.open() || !/^[0-9]{3,}$/.test(q) || !App.lists.lrIdx) return out;
-    var st = {}; try { var c = JSON.parse(ls(cacheKey('openDockets')) || 'null'); if (c) c.d.dockets.forEach(function (x) { st[x.lr] = x.status; }); } catch (e) { /* none */ }
+    var st = {}; try { var c = JSON.parse(ls(cacheKey('openDockets')) || 'null'); if (c) c.d.dockets.forEach(function (x) { st[x.lr] = x.status; if (x.pomsLr) st[x.pomsLr] = x.status; }); } catch (e) { /* none */ }
     function scan(map, key, list, mk) {
       var starts = [], inside = [];
       map.forEach(function (v, k) { var i = k.indexOf(q); if (i === 0) starts.push(v); else if (i > 0 && q.length >= 4) inside.push(v); });
@@ -822,7 +822,7 @@
         if (!tr.length) html += '<div class="card muted">Nothing in transit for this part.</div>';
         else {
           // a docket that has already arrived (or been combined) is flagged, even though its lines are still on the transit sheet until GRN
-          var dst = {}; try { var oc = JSON.parse(ls(cacheKey('openDockets')) || 'null'); if (oc) oc.d.dockets.forEach(function (x) { dst[x.lr] = x.status; }); } catch (e) { /* none */ }
+          var dst = {}; try { var oc = JSON.parse(ls(cacheKey('openDockets')) || 'null'); if (oc) oc.d.dockets.forEach(function (x) { dst[x.lr] = x.status; if (x.pomsLr) dst[x.pomsLr] = x.status; }); } catch (e) { /* none */ }
           html += '<div class="card"><div class="list">' + tr.map(function (t) {
           var mark = t.ppo ? (App.lists.marks[t.ppo] || '') : '', exp = C.expectedDate(t.lrDate), flag = t.lr && dst[t.lr] ? App.statusChip(dst[t.lr]) : '';
           var rowGo = t.lr && (App.can('docketGrn') || App.can('searchDockets') || App.can('combinedGrn')) ? ' click" data-go="#/docket/' + encodeURIComponent(t.lr) : '';   // the whole row opens the docket
