@@ -341,23 +341,17 @@
     render: function (view, r) {
       var list = []; // {lr, status}
       function has(lr) { return list.some(function (x) { return x.lr === lr; }); }
-      var asking = {}; // dockets being looked up or waiting for the "combine again?" answer: the same QR scanned twice must not be added twice
       function add(lr) {
-        if (asking['q:' + lr]) return Promise.resolve(false);
-        asking['q:' + lr] = 1;
-        var held = null;
         return api('docketLookup', { q: lr }).then(function (d) {
           if (!d.found || !d.docket.printed) { App.feedback(false); toast('Docket ' + lr + ' has not arrived. Print its Docket GRN sheet first.', 3500); return false; }
           var k = d.docket;
-          if (has(k.lr) || asking['k:' + k.lr]) { toast('Already in this batch.'); return false; }
-          if (k.progress.state === 'done') { toast('Docket ' + k.lr + " is already GRN'd."); return false; }
-          asking['k:' + k.lr] = 1; held = 'k:' + k.lr;
-          function push() { if (!has(k.lr)) list.push({ lr: k.lr, boxes: k.boxes, recomb: k.combined }); App.feedback(true); draw(); }
-          if (k.combined) {
-            return App.confirm('Already combined. Combine again?', 'Yes', 'Skip').then(function (y) { if (y) push(); return false; });
-          }
+          if (has(k.lr)) { toast('Already in this batch.'); return false; }
+          if (k.progress.state === 'done') { toast("Docket " + k.lr + " is already GRN'd."); return false; }
+          // the one check that matters is made at the moment of adding, so the same docket can never get in twice
+          function push() { if (has(k.lr)) { toast('Already in this batch.'); return; } list.push({ lr: k.lr, boxes: k.boxes, recomb: k.combined }); App.feedback(true); draw(); }
+          if (k.combined) return App.confirm('Already combined. Combine again?', 'Yes', 'Skip').then(function (y) { if (y) push(); return false; });
           push(); return false;
-        }).catch(function (e) { toast(e.message); return false; }).then(function (r) { delete asking['q:' + lr]; if (held) delete asking[held]; return r; });
+        }).catch(function (e) { toast(e.message); return false; });
       }
       function fromText(t) {
         var k = C.classifyScan(t, {});
