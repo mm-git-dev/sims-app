@@ -213,7 +213,7 @@
         }
         var acts = [];
         if (k.printed && App.can('docketGrn')) acts.push('<button class="btn pri" id="rpGrn">Reprint Docket GRN sheet</button>');
-        if (k.printed && !k.combined && k.progress.state !== 'done' && App.can('combinedGrn')) acts.push('<button class="btn pri" id="startBatch">Start combined batch</button>');
+        if (k.printed && k.progress.state !== 'done' && App.can('combinedGrn')) acts.push('<button class="btn' + (k.combined ? '' : ' pri') + '" id="startBatch">' + (k.combined ? 'Combine again in a new batch' : 'Start combined batch') + '</button>');
         if (!k.printed && App.can('docketGrn')) acts.push('<button class="btn pri" id="toGrn">Open in Docket GRN</button>');
         acts.push('<button class="btn" id="xl">Download Excel</button>');
         if (d.archived) { acts.length = 0; acts.push('<button class="btn" id="xl">Download Excel</button>'); html = '<div class="card warn small">From the archive (older than 90 days). Read only.</div>' + html; }
@@ -288,7 +288,7 @@
           '<details class="card" id="addBox"' + (addDraft.lr ? ' open' : '') + '><summary>Add a docket not yet printed</summary><label class="f">Docket number</label><input type="text" id="aLr" inputmode="numeric" value="' + esc(addDraft.lr) + '">' +
           '<label class="f">Total boxes as per docket</label><input type="number" id="aBoxes" inputmode="numeric" min="1" value="' + esc(addDraft.boxes) + '"><div class="row"><div class="grow"><label class="f">Damaged (−1 = not entered)</label><input type="number" id="aDm" inputmode="numeric" value="' + esc(addDraft.dm) + '"></div><div class="grow"><label class="f">Short (−1 = not entered)</label><input type="number" id="aSh" inputmode="numeric" value="' + esc(addDraft.sh) + '"></div></div>' +
           '<label class="item"><input type="checkbox" id="aAlso"' + (addDraft.also ? ' checked' : '') + '><span>Also print the Docket GRN sheet</span></label><button class="btn pri" id="aGo">Add to batch</button></details>' +
-          '<div class="sticky-bar"><span class="bold" id="cCount">' + selCount() + ' selected</span><span class="grow"></span><button class="btn" id="cMore">More options</button><button class="btn pri" id="cPrint">Print A, B, C</button></div>';
+          '<div class="sticky-bar"><span class="bold" id="cCount">' + selCount() + ' selected</span><span class="grow"></span><button class="btn" id="cScan">Scan</button><button class="btn" id="cMore">More options</button><button class="btn pri" id="cPrint">Print A, B, C</button></div>';
         $$('input[data-lr]', el).forEach(function (cb) {
           cb.onchange = function () {
             if (cb.checked && cb.dataset.c === '1') {
@@ -309,6 +309,7 @@
           }).catch(function (e) { busy(btn, false); toast(e.message, 4500); });
         }
         $('#cPrint').onclick = function () { doCombine(['A', 'B', 'C']); };
+        $('#cScan').onclick = function () { App.go('#/combine-scan'); };
         $('#cMore').onclick = function () { if (!selCount()) { toast('Tick at least one docket.'); return; } App.pickGroups('Print pages', doCombine); };
         var ids = ['aLr', 'aBoxes', 'aDm', 'aSh'], keys = ['lr', 'boxes', 'dm', 'sh'];
         ids.forEach(function (id, i) { $('#' + id).oninput = function () { addDraft[keys[i]] = this.value; }; });
