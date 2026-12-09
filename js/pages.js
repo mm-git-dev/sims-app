@@ -197,6 +197,7 @@
 
   App.pages.docket = {
     render: function (view, r) {
+      var tlHtml = null, tlJson = '', tlOpened = false;   // the timeline, kept across redraws of this page
       function paint(d) {
         if (!d.found) { view.innerHTML = '<div class="card bad"><h2>Docket not found</h2><p>' + esc(r.arg) + '</p></div>'; App.feedback(false); return; }
         var k = d.docket, u = App.me.user;
@@ -224,13 +225,17 @@
         view.innerHTML = html;
         var tl = $('#dxTl', view);
         if (tl) {
-          var drawTl = function (t) { $('#dxTlBody', view).innerHTML = t.length ? '<div class="list">' + t.map(function (e) { return '<div class="item"><div class="grow"><div class="bold">' + esc(e.text) + '</div><div class="small muted">' + esc(stamp(e.ts)) + (e.by ? ' · ' + esc(e.by + (e.label ? ' (' + e.label + ')' : '')) : ' · system') + (e.detail ? ' · ' + esc(e.detail) : '') + '</div></div></div>'; }).join('') + '</div>' : '<span class="muted">No events recorded.</span>'; };
-          var tlDone = false;
-          tl.addEventListener('toggle', function () {
-            if (!tl.open || tlDone) return; tlDone = true;
+          // the timeline is kept between redraws: the page redraws itself when its data changes, and the open timeline must not blink or reload each time
+          var drawTl = function (t) { var j = JSON.stringify(t); if (j === tlJson && $('#dxTlBody', view).innerHTML) return; tlJson = j; tlHtml = t.length ? '<div class="list">' + t.map(function (e) { return '<div class="item"><div class="grow"><div class="bold">' + esc(e.text) + '</div><div class="small muted">' + esc(stamp(e.ts)) + (e.by ? ' · ' + esc(e.by + (e.label ? ' (' + e.label + ')' : '')) : ' · system') + (e.detail ? ' · ' + esc(e.detail) : '') + '</div></div></div>'; }).join('') + '</div>' : '<span class="muted">No events recorded.</span>'; $('#dxTlBody', view).innerHTML = tlHtml; };
+          var loadTl = function (quiet) {
             if (d.timeline) { drawTl(d.timeline); return; }
-            $('#dxTlBody', view).innerHTML = '<span class="spinner"></span>';
-            api('docketHistory', { q: k.lr, lr: k.lr }).then(function (h) { drawTl(h.timeline || []); }).catch(function (e) { tlDone = false; $('#dxTlBody', view).innerHTML = '<span class="err">' + esc(e.message) + '</span>'; });
+            if (!quiet) $('#dxTlBody', view).innerHTML = '<span class="spinner"></span>';
+            api('docketHistory', { q: k.lr, lr: k.lr }, { quiet: true }).then(function (h) { if (tl.isConnected) drawTl(h.timeline || []); }).catch(function (e) { if (!quiet) { tlOpened = false; $('#dxTlBody', view).innerHTML = '<span class="err">' + esc(e.message) + '</span>'; } });
+          };
+          if (tlHtml !== null) $('#dxTlBody', view).innerHTML = tlHtml;            // redraw: show what was already loaded, at once
+          if (tlOpened && tlHtml !== null) loadTl(true);                           // and look for anything new without a spinner
+          tl.addEventListener('toggle', function () {
+            if (!tl.open || tlOpened) return; tlOpened = true; loadTl(false);
           });
         }
         if (App.docketExtras && !d.archived) App.docketExtras($('#dxExtras', view), k, function () { load(true); });
