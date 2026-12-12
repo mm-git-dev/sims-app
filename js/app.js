@@ -623,6 +623,12 @@
   /** An invoice number that opens the invoice page when the user may search invoices; plain text otherwise. */
   App.invLink = function (inv) { return inv && (App.can('searchDockets') || App.can('transitList') || App.can('combinedGrn')) ? '<a href="#/invoice/' + encodeURIComponent(inv) + '" class="lk mono">' + esc(inv) + '</a>' : esc(inv); };
   /** A part number that opens the part page (description, MRP, location, what is in transit). */
+  // a part on an invoice: opens that part's packing list for the invoice (which box it is in) when the packing list has it, else the part page
+  App.partBoxLink = function (part, invoice) {
+    var rows = App.can('boxFinder') && App.lists.packByInv && App.lists.packByInv.get(invoice);
+    if (rows && rows.some(function (o) { return o.part === part; })) return '<a href="#/box-finder?i=' + encodeURIComponent(invoice) + '&p=' + encodeURIComponent(part) + '" class="lk mono">' + esc(part) + '</a>';
+    return App.partLink(part);
+  };
   App.partLink = function (part) { return '<a href="#/part/' + encodeURIComponent(part) + '" class="lk mono">' + esc(part) + '</a>'; };
   function docketSuggestions(q, anyone) {
     var out = { dockets: [], invoices: [] };
