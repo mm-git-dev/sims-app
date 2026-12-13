@@ -27,7 +27,7 @@
   }
   App.toast = toast;
   // ---------- Back button / back swipe closes what is open on top (scanner, search, pop-ups, side menu) instead of leaving the page ----------
-  var layers = [], layerSeq = 0, skipPop = 0;
+  var layers = [], layerSeq = 0, skipPop = 0, unwoundId = 0, curIx = 0;
   function openLayer(closeFn) {
     var L = { id: ++layerSeq, close: closeFn };
     layers.push(L);
@@ -37,9 +37,11 @@
   function layerDone(L) {                       // closed from the screen (X, Cancel, a scan result ...): take our history step away again
     var i = layers.indexOf(L); if (i < 0) return;
     layers.splice(i, 1);
-    setTimeout(function () { if (history.state && history.state.simsLayer === L.id) { skipPop++; history.back(); } }, 30);
+    setTimeout(function () { if (unwoundId !== L.id && history.state && history.state.simsLayer === L.id) { skipPop++; history.back(); } }, 30);
   }
   window.addEventListener('popstate', function () {
+    var ps = history.state;                      // landed on a page entry: remember where we are in the stack
+    if (ps && typeof ps.ix === 'number' && !ps.simsLayer) { curIx = ps.ix; detailDepth = ps.sd || 0; }
     if (skipPop > 0) { skipPop--; return; }
     var L = layers.pop(); if (L) { L.close(); return; }
     var st = history.state;                      // landed on a step left behind by a layer that was closed another way: step over it
@@ -332,16 +334,31 @@
   // Detail pages (part, docket, invoice, box) opened from one another stack up in the back button's history. Like an app, keep that stack short:
   // after MAX_DETAIL detail pages in a row, the next detail page replaces the current one instead of adding to the history,
   // so the phone's back button never needs more than a few presses to get back to the list or Home page.
-  var DETAIL = { part: 1, docket: 1, invoice: 1, box: 1, 'box-finder': 1 }, MAX_DETAIL = 2, detailDepth = 0, replacing = false;
+  var DETAIL = { part: 1, docket: 1, invoice: 1, box: 1, 'box-finder': 1 }, MAX_DETAIL = 4, detailDepth = 0, replacing = false;
   function hashPage(h) { return String(h).replace(/^#\/?/, '').split(/[\/?]/)[0] || 'home'; }
   App.nav = function (h) {
+    // a pop-up / search / scanner / menu still owns the top history step: take that step away first, then go, so no junk step is left for Back
+    var lid = history.state && history.state.simsLayer;
+    if (lid) {
+      for (var j = layers.length - 1; j >= 0; j--) if (layers[j].id === lid) { var L = layers.splice(j, 1)[0]; try { L.close(); } catch (e) { /* ignore */ } break; }
+      unwoundId = lid; skipPop++;
+      var fired = false, run = function () { if (fired) return; fired = true; window.removeEventListener('popstate', run); goTo(h); };
+      window.addEventListener('popstate', run);
+      setTimeout(function () { if (!fired) { if (skipPop > 0) skipPop--; run(); } }, 500);
+      history.back(); return;
+    }
+    goTo(h);
+  };
+  function goTo(h) {
     if (location.hash === h) { route(); return; }
     var from = hashPage(location.hash), to = hashPage(h);
+    // Home from anywhere: go straight back to the Home step at the bottom, so Back after Home leaves the app instead of returning to the page just left
+    if (to === 'home' && from !== 'home' && curIx > 0) { history.go(-curIx); return; }
     // moving between menu pages (Docket GRN, Combined GRN, Party Orders ...) swaps the page instead of stacking, so Back goes to Home
     if (!DETAIL[from] && !DETAIL[to] && from !== 'home' && to !== 'home') { replacing = true; location.replace(h); }
     else if (DETAIL[from] && DETAIL[to] && detailDepth >= MAX_DETAIL) { replacing = true; location.replace(h); }
     else location.hash = h;
-  };
+  }
   App.go = App.nav;
   // links written as <a href="#/..."> go through the same rule
   document.addEventListener('click', function (e) {
@@ -351,8 +368,13 @@
   });
   function trackDepth(name) {
     var st = history.state || {}, d;
-    if (typeof st.sd === 'number') d = st.sd;                                  // back or forward onto an entry we already know
-    else { d = DETAIL[name] ? (replacing ? detailDepth : detailDepth + 1) : 0; try { history.replaceState(Object.assign({}, st, { sd: d }), ''); } catch (e) { /* ignore */ } }
+    if (st.simsLayer) { replacing = false; return; }                           // never count a left-over pop-up step as a page
+    if (typeof st.sd === 'number') { d = st.sd; curIx = st.ix || 0; }          // back or forward onto an entry we already know
+    else {
+      d = DETAIL[name] ? (replacing ? detailDepth : detailDepth + 1) : 0;
+      curIx = name === 'home' ? 0 : (replacing ? curIx : curIx + 1);           // position in the stack above the Home step
+      try { history.replaceState(Object.assign({}, st, { sd: d, ix: curIx }), ''); } catch (e) { /* ignore */ }
+    }
     replacing = false; detailDepth = d;
   }
 
@@ -465,11 +487,7 @@
     e.preventDefault(); e.stopPropagation();
     var L = drawerL; drawerL = null; hideDrawer();
     var i = layers.indexOf(L); if (i >= 0) layers.splice(i, 1);
-    if (history.state && history.state.simsLayer === L.id) {
-      skipPop++;
-      window.addEventListener('popstate', function once() { window.removeEventListener('popstate', once); App.nav(h); });
-      history.back();
-    } else App.nav(h);
+    App.nav(h);                                             // App.nav takes the menu's history step away first
   }
   function setTheme(t, save) {
     document.documentElement.dataset.theme = t; ls('sims.theme', t);
