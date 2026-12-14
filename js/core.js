@@ -333,6 +333,28 @@ var SIMS_CORE = (function () {
     return { lines: out, newCount: created, grnd: grnd, reopened: reopened, relabelled: relabelled };
   }
 
+  /**
+   * One invoice travels in ONE docket. If the company sheet puts the open lines of an invoice under different LR numbers and exactly one of
+   * them is a docket that has already arrived here, the others are put back on that docket (the sheet is wrong, the box is here).
+   * arrived: {lrNumber: 1} (both the docket number and the POMS LR of every arrived docket). Changes lines in place; returns the moved keys.
+   */
+  function pinInvoiceDockets(lines, arrived, today) {
+    var by = {}, moved = [];
+    lines.forEach(function (l) { if (!l.grnDate) (by[l.invoice] || (by[l.invoice] = [])).push(l); });
+    Object.keys(by).forEach(function (inv) {
+      var g = by[inv], seen = {}, hit = [];
+      g.forEach(function (l) { if (!seen[l.lr]) { seen[l.lr] = l; if (l.lr && arrived[l.lr]) hit.push(l.lr); } });
+      if (hit.length !== 1 || Object.keys(seen).length < 2) return;
+      var keep = seen[hit[0]];
+      g.forEach(function (l) {
+        if (l.lr === keep.lr) return;
+        l.history = (l.history || []).concat([{ lrFixed: today, from: l.lr, to: keep.lr }]);
+        l.lr = keep.lr; l.lrDate = keep.lrDate; moved.push(l.key);
+      });
+    });
+    return moved;
+  }
+
   /** 'none' | 'partly' | 'done' for a docket's lines. */
   function grnProgress(lines) {
     var n = lines.length, g = lines.filter(function (l) { return l.grnDate; }).length;
@@ -495,7 +517,7 @@ var SIMS_CORE = (function () {
     txt: txt, partNo: partNo, parseDate: parseDate, fmtDay: fmtDay, fmtStamp: fmtStamp, fmtBatchDate: fmtBatchDate,
     fmtINR: fmtINR, fmtLakh: fmtLakh, lineValue: lineValue, estimateAmount: estimateAmount,
     comparePart: comparePart, sortByPart: sortByPart, location: location, GROUP_TITLES: GROUP_TITLES,
-    partFromQr: partFromQr, invoiceFromQr: invoiceFromQr,classifyScan: classifyScan, checkTab: checkTab, lineKeys: lineKeys, partyPo: partyPo, poTrail: poTrail, poReport: poReport, detectGrn: detectGrn,
+    partFromQr: partFromQr, invoiceFromQr: invoiceFromQr,classifyScan: classifyScan, checkTab: checkTab, lineKeys: lineKeys, partyPo: partyPo, poTrail: poTrail, poReport: poReport, detectGrn: detectGrn, pinInvoiceDockets: pinInvoiceDockets,
     grnProgress: grnProgress, partySection: partySection, transitState: transitState, remarkText: remarkText, shortBoxes: shortBoxes, remarkLine: remarkLine, docketStatus: docketStatus, docketFlags: docketFlags, claimState: claimState,
     PERMS: PERMS, PERM_INFO: PERM_INFO, allPerms: allPerms, can: can, officeOpen: officeOpen, canNow: canNow,
     expectedDate: expectedDate, isOverdue: isOverdue, parsePackingList: parsePackingList, inv4: inv4,
