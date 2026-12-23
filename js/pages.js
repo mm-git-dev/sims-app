@@ -281,7 +281,7 @@
       }
       function selCount() { return Object.keys(sel).filter(function (k) { return sel[k]; }).length; }
       function row(x, comb) {
-        return '<label class="item"><input type="checkbox" data-lr="' + esc(x.lr) + '" data-c="' + (comb ? 1 : 0) + '"' + (sel[x.lr] ? ' checked' : '') + '><div class="grow"><div class="bold mono">' + esc(x.lr) + '</div><div class="small muted">Arrived ' + esc(stamp(x.arrivedAt)) + ' · ' + esc(x.boxes) + ' boxes' + (x.done ? ' · ' + x.done + ' of ' + x.total + ' lines GRN\'d' : '') + '</div></div>' + chipFor(x.status, x.arrival) + '</label>';
+        return '<label class="item"><input type="checkbox" data-lr="' + esc(x.lr) + '" data-c="' + (comb ? 1 : 0) + '"' + (sel[x.lr] ? ' checked' : '') + '><div class="grow"><div class="bold mono">' + esc(x.lr) + '</div><div class="small muted">Arrived ' + esc(stamp(x.arrivedAt)) + ' · ' + esc(x.boxes) + ' boxes' + (x.done ? ' · ' + x.done + ' of ' + x.total + ' lines GRN\'d' : '') + '</div>' + (x.status === "Partly GRN'd" ? '<div style="margin-top:4px">' + App.grnChip(x.status) + '</div>' : '') + '</div>' + chipFor(x.status, x.arrival, true) + '</label>';
       }
       function draw(d) {
         var el = $('#cbody'); if (!el) return;

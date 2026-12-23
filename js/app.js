@@ -636,7 +636,7 @@
   App.statusChip = function (s, arrival, grnLeft) {
     // a docket can be Arrived / Combined AND partly GRN'd: show both, not only the GRN state
     if (s === "Partly GRN'd" && (arrival === 'Arrived' || arrival === 'Combined')) return grnLeft ? App.statusChip(arrival) : App.statusChip(arrival) + ' ' + App.statusChip(s);   // grnLeft: the page shows Partly GRN'd on the left (App.grnChip), the right is the docket's own status
-    var c = s === 'GRN Done' ? 'ok' : s === "Partly GRN'd" ? 'part' : s === 'Combined' ? 'acc' : s === 'Arrived' ? 'warn' : ''; return '<span class="chip ' + c + '">' + esc(s) + '</span>'; };
+    var c = s === 'GRN Done' ? 'ok' : s === "Partly GRN'd" ? 'ok' : s === 'Combined' ? 'acc' : s === 'Arrived' ? 'warn' : ''; return '<span class="chip ' + c + '">' + esc(s) + '</span>'; };
   /** An LR (docket) number that opens the docket page when the user may see it; plain text otherwise. */
   App.lrLink = function (lr, label) {
     var t = esc(label || lr);
@@ -871,8 +871,18 @@
         }).join('') + '</div></div>';
         }
       }
-      html += '<div class="row" style="margin-top:14px"><button class="btn pri hide" id="pNext">Scan next part</button></div>';
+      var grnOn = App.can('partLocation') && App.open();
+      html += (grnOn ? '<div id="pGrn"></div>' : '') + '<div class="row" style="margin-top:14px"><button class="btn pri hide" id="pNext">Scan next part</button></div>';
       view.innerHTML = html; App.feedback(true);
+      if (grnOn) {      // parts already received (GRN'd): shows after the page is up, so the page itself opens at once
+        var openN = (App.lists.transitBy.get(p.part) || []).length;
+        App.swr('partGrns:' + p.part, function () { return api('partGrns', { part: p.part }); }, function (d) {
+          var el = $('#pGrn'); if (!el || !d.grns.length) return;
+          el.innerHTML = '<h3>GRN done' + (openN ? ' <span class="chip ok">Partly GRN\'d</span>' : '') + '</h3><div class="card"><div class="list">' + d.grns.map(function (g) {
+            return '<div class="item"><div class="grow"><div class="bold mono">' + esc(g.invoice) + '</div><div class="small muted">' + (g.lr ? 'LR ' + esc(g.lr) + ' · ' : '') + 'GRN ' + esc(C.fmtDay(g.grnDate)) + '</div></div><div class="bold" style="font-size:20px;color:var(--ok)">× ' + esc(g.qty) + '</div></div>';
+          }).join('') + '</div>' + (d.count > d.grns.length ? '<div class="small muted" style="margin-top:6px">Latest ' + d.grns.length + ' of ' + d.count + '</div>' : '') + '</div>';
+        }, { silent: true, noStatus: true }).catch(function () {});
+      }
       $$('[data-go]', view).forEach(function (el) { el.onclick = function () { App.go(el.dataset.go); }; });
       var nb = $('#pNext'); if (camOK) nb.classList.remove('hide');
       nb.onclick = function () { App.scan({ mode: 'route' }); };

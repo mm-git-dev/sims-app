@@ -156,4 +156,3 @@ details.card > summary { cursor: pointer; font-weight: 600; }
 .scanflash.on svg { fill: currentColor; }
 .scanflash.waiting { position: absolute; opacity: 1; pointer-events: auto; }
 .scanflash.waiting::after { display: none; }
-.chip.part { color: var(--part); border-color: var(--part); }
