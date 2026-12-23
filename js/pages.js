@@ -4,7 +4,7 @@
   var App = window.App, C = SIMS_CORE, $ = App.$, $$ = App.$$, esc = App.esc, api = App.api, toast = App.toast;
   function siteBase() { return (window.SIMS_CONFIG && SIMS_CONFIG.SITE) || location.href.split('#')[0]; } // the QR on printed sheets always points to the real site, never localhost
   function stamp(ms) { return C.fmtStamp(ms); }
-  function chipFor(status, arrival) { if (status === "Partly GRN'd") return App.statusChip(status, arrival);  var c = status === 'GRN Done' ? 'ok' : status === "Partly GRN'd" ? 'acc' : status === 'Combined' ? 'acc' : status === 'Arrived' ? 'warn' : ''; return '<span class="chip ' + c + '">' + esc(status) + '</span>'; }
+  function chipFor(status, arrival, grnLeft) { if (status === "Partly GRN'd") return App.statusChip(status, arrival, grnLeft);  var c = status === 'GRN Done' ? 'ok' : status === "Partly GRN'd" ? 'acc' : status === 'Combined' ? 'acc' : status === 'Arrived' ? 'warn' : ''; return '<span class="chip ' + c + '">' + esc(status) + '</span>'; }
   function flagChips(fl) { return (fl || []).map(function (f) { return '<span class="chip bad">' + esc(f) + '</span>'; }).join(' '); }
   function busy(btn, on, txt) { if (!btn) return; if (on) { btn._t = btn.textContent; btn.disabled = true; btn.textContent = txt || 'Please wait…'; } else { btn.disabled = false; btn.textContent = btn._t || btn.textContent; } }
   function printPages(pages) { return SIMSPrint.print(pages); }
@@ -139,7 +139,7 @@
           var el = $('#dopen'); if (!el || my !== openSeq) return;
           if (!d.dockets.length) { el.innerHTML = '<span class="muted">No open dockets.</span>'; return; }
           el.innerHTML = '<div class="list">' + d.dockets.map(function (x) {
-            return '<div class="item click" data-lr="' + esc(x.lr) + '"><div class="grow"><div class="bold mono">' + esc(x.lr) + '</div><div class="small muted">' + esc(stamp(x.arrivedAt)) + ' · ' + x.done + ' of ' + x.total + ' lines GRN\'d</div><div style="margin-top:4px">' + flagChips(x.flags) + '</div></div>' + chipFor(x.status, x.arrival) + '</div>';
+            return '<div class="item click" data-lr="' + esc(x.lr) + '"><div class="grow"><div class="bold mono">' + esc(x.lr) + '</div><div class="small muted">' + esc(stamp(x.arrivedAt)) + ' · ' + x.done + ' of ' + x.total + ' lines GRN\'d</div><div style="margin-top:4px">' + App.grnChip(x.status) + flagChips(x.flags) + '</div></div>' + chipFor(x.status, x.arrival, true) + '</div>';
           }).join('') + '</div>';
           $$('[data-lr]', el).forEach(function (d) { d.onclick = function () { App.go('#/docket/' + encodeURIComponent(d.dataset.lr)); }; });
         }
@@ -201,8 +201,8 @@
       function paint(d) {
         if (!d.found) { view.innerHTML = '<div class="card bad"><h2>Docket not found</h2><p>' + esc(r.arg) + '</p></div>'; App.feedback(false); return; }
         var k = d.docket, u = App.me.user;
-        var html = '<div class="card"><div class="row between"><div class="mono bold" style="font-size:26px">' + esc(k.lr) + '</div>' + chipFor(k.status, k.arrival) + '</div>' +
-          (k.pomsLr ? '<div class="small muted">POMS LR ' + esc(k.pomsLr) + '</div>' : '') + '<div style="margin:8px 0">' + flagChips(k.flags) + '</div>' +
+        var html = '<div class="card"><div class="row between"><div class="mono bold" style="font-size:26px">' + esc(k.lr) + '</div>' + chipFor(k.status, k.arrival, true) + '</div>' +
+          (k.pomsLr ? '<div class="small muted">POMS LR ' + esc(k.pomsLr) + '</div>' : '') + '<div style="margin:8px 0">' + App.grnChip(k.status) + flagChips(k.flags) + '</div>' +
           '<div class="kv"><div>Boxes</div><div>' + (k.printed ? esc(k.boxes) : '<span class="muted">Not printed yet</span>') + '</div><div>Remark</div><div>' + (k.printed ? esc(k.remarkLine) : '—') + '</div>' +
           '<div>GRN</div><div>' + esc(k.progress.state === 'done' ? 'GRN Done' : k.progress.state === 'partly' ? "Partly GRN'd" : 'Not GRN\'d') + ' · ' + k.progress.done + ' of ' + k.progress.total + ' lines</div>' +
           (k.printed ? '<div>Arrived</div><div>' + esc(stamp(k.arrivedAt)) + ' · ' + esc(k.arrivedBy + (k.arrivedLabel ? ' (' + k.arrivedLabel + ')' : '')) + '</div>' : '') +

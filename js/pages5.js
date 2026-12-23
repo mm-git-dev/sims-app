@@ -5,7 +5,7 @@
   function stamp(ms) { return C.fmtStamp(ms); }
   function busy(btn, on, txt) { if (!btn) return; if (on) { btn._t = btn.textContent; btn.disabled = true; btn.textContent = txt || 'Please wait…'; } else { btn.disabled = false; btn.textContent = btn._t || btn.textContent; } }
   function errBox(t, e) { if (e && e.code === 'adminlock') { App.lockCard(t); return; } t.innerHTML = '<div class="card bad err">' + esc(e && e.message || 'Something went wrong.') + '</div>'; }
-  var chip = function (s, a) { if (s === "Partly GRN'd") return App.statusChip(s, a);  var c = s === 'GRN Done' ? 'ok' : s === "Partly GRN'd" || s === 'Combined' ? 'acc' : s === 'Arrived' ? 'warn' : ''; return '<span class="chip ' + c + '">' + esc(s) + '</span>'; };
+  var chip = function (s, a) { if (s === "Partly GRN'd") return App.statusChip(s, a, true);  var c = s === 'GRN Done' ? 'ok' : s === "Partly GRN'd" || s === 'Combined' ? 'acc' : s === 'Arrived' ? 'warn' : ''; return '<span class="chip ' + c + '">' + esc(s) + '</span>'; };
 
   // =====================================================================
   // Docket History
@@ -31,7 +31,7 @@
       function paint(d) {
         var k = d.docket, u = App.me.user;
         var html = '<div class="card"><div class="row between"><div class="mono bold" style="font-size:24px">' + esc(k.lr) + '</div>' + chip(k.status, k.arrival) + '</div>' + (d.archived ? '<div class="small" style="color:var(--warn)">From the archive (older than 90 days)</div>' : '') + (k.pomsLr ? '<div class="small muted">POMS LR ' + esc(k.pomsLr) + '</div>' : '') +
-          '<div style="margin:8px 0">' + (k.flags || []).map(function (f) { return '<span class="chip bad">' + esc(f) + '</span>'; }).join(' ') + (k.claim && k.claim.state === 'open' ? '<span class="chip warn">Claim open</span>' : '') + '</div>' +
+          '<div style="margin:8px 0">' + App.grnChip(k.status) + (k.flags || []).map(function (f) { return '<span class="chip bad">' + esc(f) + '</span>'; }).join(' ') + (k.claim && k.claim.state === 'open' ? '<span class="chip warn">Claim open</span>' : '') + '</div>' +
           '<div class="kv"><div>Boxes</div><div>' + (k.printed ? esc(k.boxes) : '—') + '</div><div>Remark</div><div>' + (k.printed ? esc(k.remarkLine) : '—') + '</div><div>GRN</div><div>' + k.progress.done + ' of ' + k.progress.total + ' lines</div>' +
           (k.printed ? '<div>Arrived</div><div>' + esc(stamp(k.arrivedAt)) + ' · ' + esc((k.arrivedBy || '') + (k.arrivedLabel ? ' (' + k.arrivedLabel + ')' : '')) + '</div>' : '') + '<div>Documents</div><div>' + (k.docs || []).length + '</div>' + (k.totalValue !== undefined ? '<div>Total value</div><div class="bold">₹ ' + C.fmtINR(k.totalValue) + '</div>' : '') + '</div>' +
           '<div class="row" style="margin-top:10px">' + (d.archived ? '' : '<button class="btn" id="dhOpen">Open docket</button>') + '<button class="btn" id="dhXl">Download Excel</button></div></div>';

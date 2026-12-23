@@ -632,9 +632,10 @@
   };
   /** Docket and invoice suggestions from the transit lines saved on this device (needs the Search: dockets permission). */
   /** Colour-coded status flag, same colours as the docket lists: GRN Done green, Arrived amber, Combined / Partly GRN'd blue, others plain. */
-  App.statusChip = function (s, arrival) {
+  App.grnChip = function (s) { return s === "Partly GRN'd" ? App.statusChip(s) + ' ' : ''; };
+  App.statusChip = function (s, arrival, grnLeft) {
     // a docket can be Arrived / Combined AND partly GRN'd: show both, not only the GRN state
-    if (s === "Partly GRN'd" && (arrival === 'Arrived' || arrival === 'Combined')) return App.statusChip(arrival) + ' ' + App.statusChip(s);
+    if (s === "Partly GRN'd" && (arrival === 'Arrived' || arrival === 'Combined')) return grnLeft ? App.statusChip(arrival) : App.statusChip(arrival) + ' ' + App.statusChip(s);   // grnLeft: the page shows Partly GRN'd on the left (App.grnChip), the right is the docket's own status
     var c = s === 'GRN Done' ? 'ok' : s === "Partly GRN'd" ? 'part' : s === 'Combined' ? 'acc' : s === 'Arrived' ? 'warn' : ''; return '<span class="chip ' + c + '">' + esc(s) + '</span>'; };
   /** An LR (docket) number that opens the docket page when the user may see it; plain text otherwise. */
   App.lrLink = function (lr, label) {
