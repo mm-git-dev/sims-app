@@ -729,7 +729,7 @@
       '<div style="padding:12px 14px;border-top:1px solid var(--line)"><div class="row"><input type="text" id="smanual" placeholder="Or type a number" style="flex:1" autocapitalize="characters"><button class="btn pri" id="sgo">Go</button></div></div>';
     var video = $('video', ob), stream = null, stopped = false, last = '', lastAt = 0, detector = null, reader = null, timer = null;
     function stop() { stopped = true; clearInterval(timer); try { if (reader) reader.reset(); } catch (e) {} if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); }
-    var origClose = o.close; o.close = function () { stop(); origClose(); };
+    var origClose = o.close; o.close = function () { stop(); origClose(); }; o.isStopped = function () { return stopped; };
     $('[data-x]', o.el).onclick = o.close;
     function got(text) {
       if (stopped) return;                         // a read that was still in flight when the scanner closed (a second barcode on the same label) must not open another page
@@ -761,7 +761,7 @@
   };
 
   /** Route a scanned or typed text. Returns true to close the scanner. */
-  App.handleScan = function (text) {
+  App.handleScan = function (text, so) {
     var k = C.classifyScan(text, { isPart: function (p) { return App.lists.price.has(p); } });
     // after office hours only a part number may be scanned: no docket, box or invoice, whatever is in the code
     if (!App.open() && k.kind !== 'part') { App.feedback(false); toast('SIMS is closed. Only part scanning works now.', 3500); return false; }
@@ -780,16 +780,20 @@
     if (k.kind === 'docket' || k.kind === 'unknown') {
       var no = k.value;
       if (!App.can('docketGrn') && !App.can('searchDockets')) { App.feedback(false); toast('You do not have permission to open dockets.'); return false; }
-      return resolveDocketScan(no);
+      return resolveDocketScan(no, so);
     }
     App.feedback(false); return false;
   };
-  function resolveDocketScan(no) {
+  function resolveDocketScan(no, so) {
+    // the label has several codes: if another one was read while this lookup was running and already opened a page, the scanner is closed: do not jump on to the docket
+    var late = function () { return so && so.isStopped && so.isStopped(); };
     return api('docketLookup', { q: no }).then(function (d) {
+      if (late()) return true;
       if (d.found) { App.feedback(true); App.go(d.docket.printed ? '#/docket/' + encodeURIComponent(d.docket.lr) : '#/docket-grn?lr=' + encodeURIComponent(no)); return true; }
       // DTDC / Safexpress box labels carry the docket number plus a box number (pattern to be confirmed with real scans)
       if (/^\d{13,16}$/.test(no)) {
         return api('docketLookup', { q: no.slice(0, 12) }).then(function (d2) {
+          if (late()) return true;
           if (d2.found) { App.feedback(true); App.go('#/docket/' + encodeURIComponent(d2.docket.lr)); return true; }
           App.feedback(false); toast('Docket not found. Type the LR number printed on the label.'); return false;
         });
