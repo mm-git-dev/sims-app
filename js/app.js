@@ -859,11 +859,11 @@
         html += '<div class="card"><div class="kv"><div>Location</div><div class="bold" style="font-size:22px">' + (loc && !loc.none ? esc(loc.text) : '<span class="muted">No location</span>') + '</div></div></div>';
         var tr = App.lists.transitBy.get(p.part) || [];
         html += '<h3>In transit</h3>';
-        if (!tr.length) html += '<div class="card muted">Nothing in transit for this part.</div>';
+        if (!tr.length) html += '<div class="card muted" id="pTrNone">Nothing in transit for this part.</div>';
         else {
           // a docket that has already arrived (or been combined) is flagged, even though its lines are still on the transit sheet until GRN
           var dst = {}; try { var oc = JSON.parse(ls(cacheKey('openDockets')) || 'null'); if (oc) oc.d.dockets.forEach(function (x) { dst[x.lr] = x.arrival || x.status; if (x.pomsLr) dst[x.pomsLr] = x.arrival || x.status; }); } catch (e) { /* none */ }
-          html += '<div class="card"><div class="list">' + tr.map(function (t) {
+          html += '<div class="card"><div class="list" id="pTrList">' + tr.map(function (t) {
           var mark = t.ppo ? (App.lists.marks[t.ppo] || '') : '', exp = C.expectedDate(t.lrDate), flag = t.lr && dst[t.lr] ? App.statusChip(dst[t.lr]) : '';
           var rowGo = t.lr && (App.can('docketGrn') || App.can('searchDockets') || App.can('combinedGrn')) ? ' click" data-go="#/docket/' + encodeURIComponent(t.lr) : '';   // the whole row opens the docket
           return '<div class="item' + rowGo + '"' + (t.lr ? ' data-tlr="' + esc(t.lr) + '"' : '') + '><div class="grow"><div class="bold mono">' + (t.lr ? 'LR ' + App.lrLink(t.lr) : 'Not booked yet') + '</div><div class="small muted">' + (flag ? 'Docket arrived at the warehouse' : 'Expected ' + (exp ? esc(C.fmtDay(exp)) : '—')) + '</div></div>' + flag +
@@ -874,10 +874,20 @@
       var grnOn = App.can('partLocation') && App.open();
       html += '<div class="row" style="margin-top:14px"><button class="btn pri hide" id="pNext">Scan next part</button></div>';
       view.innerHTML = html; App.feedback(true);
-      if (grnOn && (App.lists.transitBy.get(p.part) || []).length) {      // some of this part is already GRN'd while the rest is still in transit: say so next to "In transit" (after the page is up, so it opens at once)
+      if (grnOn) {      // some of this part is already GRN'd while the rest is still in transit: say so next to "In transit" (after the page is up, so it opens at once)
         App.swr('partGrns:' + p.part, function () { return api('partGrns', { part: p.part }); }, function (d) {
-          var done = {}; (d.lrs || []).forEach(function (x) { done[x] = 1; });
-          $$('[data-tlr]', view).forEach(function (row) { if (done[row.dataset.tlr] && !$('.chip.ok', row)) row.lastElementChild.insertAdjacentHTML('beforebegin', '<span class="chip ok">Partly GRN\'d</span>'); });
+          var done = {}, tag = '<span class="chip ok">Partly GRN\'d</span>';
+          (d.rows || []).forEach(function (x) { done[x.lr] = x; });
+          $$('[data-tlr]', view).forEach(function (row) { if (done[row.dataset.tlr] && !$('.chip.ok', row)) row.lastElementChild.insertAdjacentHTML('beforebegin', tag); delete done[row.dataset.tlr]; });
+          var left = Object.keys(done).map(function (k) { return done[k]; });   // dockets where this part is already GRN'd and nothing of it is left on the sheet
+          if (!left.length) return;
+          var lh = left.map(function (x) {
+            var go = App.can('docketGrn') || App.can('searchDockets') || App.can('combinedGrn');
+            return '<div class="item' + (go ? ' click" data-go="#/docket/' + encodeURIComponent(x.lr) : '') + '"><div class="grow"><div class="bold mono">LR ' + App.lrLink(x.lr) + '</div><div class="small muted">GRN done for this part, ' + esc(C.fmtDay(x.grnDate)) + '</div></div>' + (x.arrival !== 'Not arrived' ? App.statusChip(x.arrival) + ' ' : '') + tag + '<div class="bold" style="font-size:20px">× ' + esc(x.qty) + '</div></div>';
+          }).join('');
+          var lst = $('#pTrList'), none = $('#pTrNone');
+          if (lst) lst.insertAdjacentHTML('beforeend', lh); else if (none) none.outerHTML = '<div class="card"><div class="list" id="pTrList">' + lh + '</div></div>';
+          $$('[data-go]', view).forEach(function (el) { el.onclick = function () { App.go(el.dataset.go); }; });
         }, { silent: true, noStatus: true }).catch(function () {});
       }
       $$('[data-go]', view).forEach(function (el) { el.onclick = function () { App.go(el.dataset.go); }; });
