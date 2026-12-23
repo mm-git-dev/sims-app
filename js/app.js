@@ -632,6 +632,7 @@
   };
   /** Docket and invoice suggestions from the transit lines saved on this device (needs the Search: dockets permission). */
   /** Colour-coded status flag, same colours as the docket lists: GRN Done green, Arrived amber, Combined / Partly GRN'd blue, others plain. */
+  App.grnRow = function (s) { return s === "Partly GRN'd" ? '<div style="margin-top:4px">' + App.statusChip(s) + '</div>' : ''; };
   App.grnChip = function (s) { return s === "Partly GRN'd" ? App.statusChip(s) + ' ' : ''; };
   App.statusChip = function (s, arrival, grnLeft) {
     // a docket can be Arrived / Combined AND partly GRN'd: show both, not only the GRN state
@@ -682,8 +683,8 @@
       var sug = partSuggestions(q), html = '';
       if (sug.length) html += '<h3>Parts</h3><div class="list">' + sug.map(function (p) { return '<div class="item click" data-part="' + esc(p.part) + '"><div class="grow"><div class="bold mono">' + esc(p.part) + '</div><div class="muted small">' + esc(p.desc) + '</div></div></div>'; }).join('') + '</div>';
       var ds = docketSuggestions(q), partsHtml = html, dkHtml = '';
-      if (ds.dockets.length) dkHtml += '<h3>Dockets</h3><div class="list">' + ds.dockets.map(function (d) { return '<div class="item click" data-dk="' + esc(d.lr) + '"><div class="grow"><div class="bold mono">' + esc(d.lr) + '</div><div class="muted small">' + d.lines + (d.lines === 1 ? ' line' : ' lines') + (d.lrDate ? ' · LR date ' + esc(C.fmtDay(d.lrDate)) : '') + '</div></div>' + App.statusChip(d.status, d.arrival) + '</div>'; }).join('') + '</div>';
-      if (ds.invoices.length) dkHtml += '<h3>Invoices</h3><div class="list">' + ds.invoices.map(function (d) { return '<div class="item click" data-inv="' + esc(d.invoice) + '"><div class="grow"><div class="bold mono">' + esc(d.invoice) + '</div><div class="muted small">' + (d.lr ? 'Docket ' + esc(d.lr) : 'Not booked yet') + ' · ' + d.lines + (d.lines === 1 ? ' line' : ' lines') + '</div></div>' + (d.lr ? App.statusChip(d.status, d.arrival) : '') + '</div>'; }).join('') + '</div>';
+      if (ds.dockets.length) dkHtml += '<h3>Dockets</h3><div class="list">' + ds.dockets.map(function (d) { return '<div class="item click" data-dk="' + esc(d.lr) + '"><div class="grow"><div class="bold mono">' + esc(d.lr) + '</div><div class="muted small">' + d.lines + (d.lines === 1 ? ' line' : ' lines') + (d.lrDate ? ' · LR date ' + esc(C.fmtDay(d.lrDate)) : '') + '</div>' + App.grnRow(d.status) + '</div>' + App.statusChip(d.status, d.arrival, true) + '</div>'; }).join('') + '</div>';
+      if (ds.invoices.length) dkHtml += '<h3>Invoices</h3><div class="list">' + ds.invoices.map(function (d) { return '<div class="item click" data-inv="' + esc(d.invoice) + '"><div class="grow"><div class="bold mono">' + esc(d.invoice) + '</div><div class="muted small">' + (d.lr ? 'Docket ' + esc(d.lr) : 'Not booked yet') + ' · ' + d.lines + (d.lines === 1 ? ' line' : ' lines') + '</div>' + (d.lr ? App.grnRow(d.status) : '') + '</div>' + (d.lr ? App.statusChip(d.status, d.arrival, true) : '') + '</div>'; }).join('') + '</div>';
       if ((App.can('searchDockets') || App.can('docketGrn')) && App.open() && /^[0-9 ]{4,}$/.test(q)) partsHtml += '<p class="muted small" style="margin-top:12px">Press Enter to search everything, including finished and archived dockets.</p>';
       html = dkHtml + partsHtml;
       res.innerHTML = html;
@@ -878,12 +879,12 @@
         App.swr('partGrns:' + p.part, function () { return api('partGrns', { part: p.part }); }, function (d) {
           var done = {}, tag = '<span class="chip ok">Partly GRN\'d</span>';
           (d.rows || []).forEach(function (x) { done[x.lr] = x; });
-          $$('[data-tlr]', view).forEach(function (row) { if (done[row.dataset.tlr] && !$('.chip.ok', row)) row.lastElementChild.insertAdjacentHTML('beforebegin', tag); delete done[row.dataset.tlr]; });
+          $$('[data-tlr]', view).forEach(function (row) { if (done[row.dataset.tlr] && !$('.chip.ok', row)) row.firstElementChild.insertAdjacentHTML('beforeend', '<div style="margin-top:4px">' + tag + '</div>'); delete done[row.dataset.tlr]; });
           var left = Object.keys(done).map(function (k) { return done[k]; });   // dockets where this part is already GRN'd and nothing of it is left on the sheet
           if (!left.length) return;
           function lineHtml(x) {
             var go = App.can('docketGrn') || App.can('searchDockets') || App.can('combinedGrn');
-            return '<div class="item' + (go ? ' click" data-go="#/docket/' + encodeURIComponent(x.lr) : '') + '"><div class="grow"><div class="bold mono">LR ' + App.lrLink(x.lr) + '</div><div class="small muted">GRN done for this part, ' + esc(C.fmtDay(x.grnDate)) + '</div></div>' + (x.arrival !== 'Not arrived' ? App.statusChip(x.arrival) + ' ' : '') + tag + '<div class="bold" style="font-size:20px">× ' + esc(x.qty) + '</div></div>';
+            return '<div class="item' + (go ? ' click" data-go="#/docket/' + encodeURIComponent(x.lr) : '') + '"><div class="grow"><div class="bold mono">LR ' + App.lrLink(x.lr) + '</div><div class="small muted">GRN done for this part, ' + esc(C.fmtDay(x.grnDate)) + '</div><div style="margin-top:4px">' + tag + '</div></div>' + (x.arrival !== 'Not arrived' ? App.statusChip(x.arrival) : '') + '<div class="bold" style="font-size:20px">× ' + esc(x.qty) + '</div></div>';
           }
           var lh = left.map(lineHtml).join('');
           var lst = $('#pTrList'), none = $('#pTrNone');
