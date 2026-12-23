@@ -635,7 +635,7 @@
   App.statusChip = function (s, arrival) {
     // a docket can be Arrived / Combined AND partly GRN'd: show both, not only the GRN state
     if (s === "Partly GRN'd" && (arrival === 'Arrived' || arrival === 'Combined')) return App.statusChip(arrival) + ' ' + App.statusChip(s);
-    var c = s === 'GRN Done' ? 'ok' : s === "Partly GRN'd" || s === 'Combined' ? 'acc' : s === 'Arrived' ? 'warn' : ''; return '<span class="chip ' + c + '">' + esc(s) + '</span>'; };
+    var c = s === 'GRN Done' ? 'ok' : s === "Partly GRN'd" ? 'part' : s === 'Combined' ? 'acc' : s === 'Arrived' ? 'warn' : ''; return '<span class="chip ' + c + '">' + esc(s) + '</span>'; };
   /** An LR (docket) number that opens the docket page when the user may see it; plain text otherwise. */
   App.lrLink = function (lr, label) {
     var t = esc(label || lr);
