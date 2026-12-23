@@ -150,7 +150,9 @@ details.card > summary { cursor: pointer; font-weight: 600; }
   .tabs::-webkit-scrollbar { display: none; }
   .tabs button { white-space: nowrap; flex: none; }
 }
-.scanflash { position: absolute; top: 10px; right: 10px; z-index: 2; border: 0; border-radius: 20px; padding: 10px 16px; font-size: 16px; font-weight: 700; background: #0008; color: #fff; }
+.scanflash { position: absolute; top: 12px; right: 12px; z-index: 2; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #00000055; color: #fffd; }
+.scanflash svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
 .scanflash.on { background: #ffd400; color: #000; }
+.scanflash.on svg { fill: currentColor; }
 .scanflash.waiting { position: absolute; opacity: 1; pointer-events: auto; }
 .scanflash.waiting::after { display: none; }

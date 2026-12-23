@@ -724,7 +724,7 @@
     opts = opts || {};
     var o = overlay(opts.title || 'Scan', '');
     var ob = $('.ob', o.el); ob.style.cssText = 'padding:0;max-width:none;display:flex;flex-direction:column';
-    ob.innerHTML = '<div class="scanwrap"><video playsinline muted></video><div class="scanframe"></div><button class="scanflash hide" id="sflash" type="button" aria-label="Flash">&#9889; Flash</button><div class="scanmsg" id="smsg">Point the camera at a barcode or QR code</div></div>' +
+    ob.innerHTML = '<div class="scanwrap"><video playsinline muted></video><div class="scanframe"></div><button class="scanflash hide" id="sflash" type="button" aria-label="Flash"><svg viewBox="0 0 24 24"><path d="M13 2L5 14h6l-1 8 8-12h-6z"/></svg></button><div class="scanmsg" id="smsg">Point the camera at a barcode or QR code</div></div>' +
       (opts.footer ? '<div style="padding:10px 14px" id="sfoot">' + opts.footer + '</div>' : '') +
       '<div style="padding:12px 14px;border-top:1px solid var(--line)"><div class="row"><input type="text" id="smanual" placeholder="Or type a number" style="flex:1" autocapitalize="characters"><button class="btn pri" id="sgo">Go</button></div></div>';
     var video = $('video', ob), stream = null, stopped = false, last = '', lastAt = 0, detector = null, reader = null, timer = null;
