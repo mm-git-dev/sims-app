@@ -4,7 +4,7 @@
   var App = window.App, C = SIMS_CORE, $ = App.$, $$ = App.$$, esc = App.esc, api = App.api, toast = App.toast;
   function siteBase() { return (window.SIMS_CONFIG && SIMS_CONFIG.SITE) || location.href.split('#')[0]; } // the QR on printed sheets always points to the real site, never localhost
   function stamp(ms) { return C.fmtStamp(ms); }
-  function chipFor(status) { var c = status === 'GRN Done' ? 'ok' : status === "Partly GRN'd" ? 'acc' : status === 'Combined' ? 'acc' : status === 'Arrived' ? 'warn' : ''; return '<span class="chip ' + c + '">' + esc(status) + '</span>'; }
+  function chipFor(status, arrival) { if (status === "Partly GRN'd") return App.statusChip(status, arrival);  var c = status === 'GRN Done' ? 'ok' : status === "Partly GRN'd" ? 'acc' : status === 'Combined' ? 'acc' : status === 'Arrived' ? 'warn' : ''; return '<span class="chip ' + c + '">' + esc(status) + '</span>'; }
   function flagChips(fl) { return (fl || []).map(function (f) { return '<span class="chip bad">' + esc(f) + '</span>'; }).join(' '); }
   function busy(btn, on, txt) { if (!btn) return; if (on) { btn._t = btn.textContent; btn.disabled = true; btn.textContent = txt || 'Please wait…'; } else { btn.disabled = false; btn.textContent = btn._t || btn.textContent; } }
   function printPages(pages) { return SIMSPrint.print(pages); }
@@ -51,8 +51,8 @@
       function suggest() {
         var q = inp.value.replace(/\s+/g, ''), s = App.docketSuggestions ? App.docketSuggestions(q) : { dockets: [], invoices: [] };
         if (!s.dockets.length && !s.invoices.length) { sug.innerHTML = ''; return; }
-        sug.innerHTML = '<div class="list" style="margin-top:8px">' + s.dockets.map(function (d) { return '<div class="item click" data-sl="' + esc(d.lr) + '"><div class="grow"><div class="bold mono">' + esc(d.lr) + '</div><div class="muted small">' + d.lines + (d.lines === 1 ? ' line' : ' lines') + '</div></div>' + App.statusChip(d.status) + '</div>'; }).join('') +
-          s.invoices.map(function (d) { return '<div class="item click"' + (d.lr ? ' data-sl="' + esc(d.lr) + '"' : '') + '><div class="grow"><div class="bold mono">' + esc(d.invoice) + '</div><div class="muted small">' + (d.lr ? 'Docket ' + esc(d.lr) : 'Not booked yet') + '</div></div>' + (d.lr ? App.statusChip(d.status) : '') + '</div>'; }).join('') + '</div>';
+        sug.innerHTML = '<div class="list" style="margin-top:8px">' + s.dockets.map(function (d) { return '<div class="item click" data-sl="' + esc(d.lr) + '"><div class="grow"><div class="bold mono">' + esc(d.lr) + '</div><div class="muted small">' + d.lines + (d.lines === 1 ? ' line' : ' lines') + '</div></div>' + App.statusChip(d.status, d.arrival) + '</div>'; }).join('') +
+          s.invoices.map(function (d) { return '<div class="item click"' + (d.lr ? ' data-sl="' + esc(d.lr) + '"' : '') + '><div class="grow"><div class="bold mono">' + esc(d.invoice) + '</div><div class="muted small">' + (d.lr ? 'Docket ' + esc(d.lr) : 'Not booked yet') + '</div></div>' + (d.lr ? App.statusChip(d.status, d.arrival) : '') + '</div>'; }).join('') + '</div>';
         $$('[data-sl]', sug).forEach(function (el) { el.onclick = function () { sug.innerHTML = ''; lookup(el.dataset.sl); }; });
       }
       inp.addEventListener('input', suggest);
@@ -94,7 +94,7 @@
       }
       function showPrinted(d) {
         step.innerHTML = '<div class="card warn"><h2 style="margin-top:0">Already printed</h2><p>Docket <span class="mono bold">' + esc(d.lr) + '</span> was printed by <b>' + esc(d.arrivedBy + (d.arrivedLabel ? ' (' + d.arrivedLabel + ')' : '')) + '</b> on ' + esc(stamp(d.arrivedAt)) + '.</p>' +
-          '<p class="muted">' + esc(d.remarkLine) + ' · ' + chipFor(d.status) + '</p><div class="row"><button class="btn pri" id="reprint">Reprint</button><button class="btn" id="open">Open details</button></div></div>';
+          '<p class="muted">' + esc(d.remarkLine) + ' · ' + chipFor(d.status, d.arrival) + '</p><div class="row"><button class="btn pri" id="reprint">Reprint</button><button class="btn" id="open">Open details</button></div></div>';
         $('#reprint').onclick = function () { doPrint({ lr: d.lr, reprint: true }, $('#reprint')); };
         $('#open').onclick = function () { App.go('#/docket/' + encodeURIComponent(d.lr)); };
         App.feedback(false);
@@ -159,7 +159,7 @@
   App.pages.invoice = {
     render: function (view, r) {
       var inv = r.arg;
-      function chipOf(s) { return App.statusChip(s); }
+      function chipOf(s, a) { return App.statusChip(s, a); }
       function paint(d) {
         if (!d.found) { view.innerHTML = '<div class="card bad"><h2>Invoice not found</h2><p>' + esc(inv) + ' is not in the transit data.</p></div>'; App.feedback(false); return; }
         var NOW = Date.now();
@@ -169,7 +169,7 @@
             var sub = g.arrivedAt ? 'Arrived ' + esc(stamp(g.arrivedAt)) + (g.boxes ? ' · ' + g.boxes + (g.boxes === 1 ? ' box' : ' boxes') : '') :
               'LR date ' + (g.lrDate ? esc(C.fmtDay(g.lrDate)) : '—') + ' · Expected ' + (g.expected ? esc(C.fmtDay(g.expected)) + (g.expected < NOW ? ' (late)' : '') : '—');
             var rowGo = App.can('docketGrn') || App.can('searchDockets') || App.can('combinedGrn') ? ' click" data-go="#/docket/' + encodeURIComponent(g.lr) : '';
-            return '<div class="item' + rowGo + '"><div class="grow"><div class="small muted">LR number</div><div class="bold mono" style="font-size:19px">' + App.lrLink(g.lr) + '</div><div class="small muted">' + sub + '</div></div>' + chipOf(g.status) + '</div>';
+            return '<div class="item' + rowGo + '"><div class="grow"><div class="small muted">LR number</div><div class="bold mono" style="font-size:19px">' + App.lrLink(g.lr) + '</div><div class="small muted">' + sub + '</div></div>' + chipOf(g.status, g.arrival) + '</div>';
           }).join('') + '</div></div>' +
           '<h3>Parts on this invoice</h3><div class="card tscroll"><table class="dt"><thead><tr><th>Part</th><th>Description</th><th>Qty</th></tr></thead><tbody>' +
           d.lines.map(function (l) { return '<tr><td class="mono">' + (d.pack && d.pack.length && App.can('boxFinder') ? '<a class="lk mono" href="#/box-finder?i=' + encodeURIComponent(d.invoice) + '&p=' + encodeURIComponent(l.part) + '">' + esc(l.part) + '</a>' : esc(l.part)) + '</td><td>' + esc(l.desc) + (l.grnDate ? '<div class="small" style="color:var(--ok)">GRN\'d ' + esc(C.fmtDay(l.grnDate)) + '</div>' : '') + '</td><td>' + esc(l.qty) + '</td></tr>'; }).join('') + '</tbody></table></div>';
@@ -201,7 +201,7 @@
       function paint(d) {
         if (!d.found) { view.innerHTML = '<div class="card bad"><h2>Docket not found</h2><p>' + esc(r.arg) + '</p></div>'; App.feedback(false); return; }
         var k = d.docket, u = App.me.user;
-        var html = '<div class="card"><div class="row between"><div class="mono bold" style="font-size:26px">' + esc(k.lr) + '</div>' + chipFor(k.status) + '</div>' +
+        var html = '<div class="card"><div class="row between"><div class="mono bold" style="font-size:26px">' + esc(k.lr) + '</div>' + chipFor(k.status, k.arrival) + '</div>' +
           (k.pomsLr ? '<div class="small muted">POMS LR ' + esc(k.pomsLr) + '</div>' : '') + '<div style="margin:8px 0">' + flagChips(k.flags) + '</div>' +
           '<div class="kv"><div>Boxes</div><div>' + (k.printed ? esc(k.boxes) : '<span class="muted">Not printed yet</span>') + '</div><div>Remark</div><div>' + (k.printed ? esc(k.remarkLine) : '—') + '</div>' +
           '<div>GRN</div><div>' + esc(k.progress.state === 'done' ? 'GRN Done' : k.progress.state === 'partly' ? "Partly GRN'd" : 'Not GRN\'d') + ' · ' + k.progress.done + ' of ' + k.progress.total + ' lines</div>' +

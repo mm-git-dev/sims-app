@@ -632,7 +632,10 @@
   };
   /** Docket and invoice suggestions from the transit lines saved on this device (needs the Search: dockets permission). */
   /** Colour-coded status flag, same colours as the docket lists: GRN Done green, Arrived amber, Combined / Partly GRN'd blue, others plain. */
-  App.statusChip = function (s) { var c = s === 'GRN Done' ? 'ok' : s === "Partly GRN'd" || s === 'Combined' ? 'acc' : s === 'Arrived' ? 'warn' : ''; return '<span class="chip ' + c + '">' + esc(s) + '</span>'; };
+  App.statusChip = function (s, arrival) {
+    // a docket can be Arrived / Combined AND partly GRN'd: show both, not only the GRN state
+    if (s === "Partly GRN'd" && (arrival === 'Arrived' || arrival === 'Combined')) return App.statusChip(arrival) + ' ' + App.statusChip(s);
+    var c = s === 'GRN Done' ? 'ok' : s === "Partly GRN'd" || s === 'Combined' ? 'acc' : s === 'Arrived' ? 'warn' : ''; return '<span class="chip ' + c + '">' + esc(s) + '</span>'; };
   /** An LR (docket) number that opens the docket page when the user may see it; plain text otherwise. */
   App.lrLink = function (lr, label) {
     var t = esc(label || lr);
@@ -653,14 +656,14 @@
     q = q.replace(/[ \t]+/g, '');
     var full = anyone || App.can('searchDockets');
     if ((!full && !App.can('docketGrn')) || !App.open() || !/^[0-9]{3,}$/.test(q) || !App.lists.lrIdx) return out;
-    var st = {}; try { var c = JSON.parse(ls(cacheKey('openDockets')) || 'null'); if (c) c.d.dockets.forEach(function (x) { st[x.lr] = x.status; if (x.pomsLr) st[x.pomsLr] = x.status; }); } catch (e) { /* none */ }
+    var st = {}, sa = {}; try { var c = JSON.parse(ls(cacheKey('openDockets')) || 'null'); if (c) c.d.dockets.forEach(function (x) { st[x.lr] = x.status; sa[x.lr] = x.arrival; if (x.pomsLr) { st[x.pomsLr] = x.status; sa[x.pomsLr] = x.arrival; } }); } catch (e) { /* none */ }
     function scan(map, key, list, mk) {
       var starts = [], inside = [];
       map.forEach(function (v, k) { var i = k.indexOf(q); if (i === 0) starts.push(v); else if (i > 0 && q.length >= 4) inside.push(v); });
       starts.concat(inside).slice(0, 8).forEach(function (v) { list.push(mk(v)); });
     }
-    scan(App.lists.lrIdx, 'lr', out.dockets, function (v) { return { lr: v.lr, lines: v.lines, status: st[v.lr] || 'In transit', lrDate: v.lrDate }; });
-    if (full) scan(App.lists.invIdx, 'invoice', out.invoices, function (v) { return { invoice: v.invoice, lr: v.lr, lines: v.lines, status: st[v.lr] || 'In transit' }; });
+    scan(App.lists.lrIdx, 'lr', out.dockets, function (v) { return { lr: v.lr, lines: v.lines, status: st[v.lr] || 'In transit', arrival: sa[v.lr], lrDate: v.lrDate }; });
+    if (full) scan(App.lists.invIdx, 'invoice', out.invoices, function (v) { return { invoice: v.invoice, lr: v.lr, lines: v.lines, status: st[v.lr] || 'In transit', arrival: sa[v.lr] }; });
     return out;
   }
   App.docketSuggestions = function (q) { return docketSuggestions(q, true); };
@@ -678,8 +681,8 @@
       var sug = partSuggestions(q), html = '';
       if (sug.length) html += '<h3>Parts</h3><div class="list">' + sug.map(function (p) { return '<div class="item click" data-part="' + esc(p.part) + '"><div class="grow"><div class="bold mono">' + esc(p.part) + '</div><div class="muted small">' + esc(p.desc) + '</div></div></div>'; }).join('') + '</div>';
       var ds = docketSuggestions(q), partsHtml = html, dkHtml = '';
-      if (ds.dockets.length) dkHtml += '<h3>Dockets</h3><div class="list">' + ds.dockets.map(function (d) { return '<div class="item click" data-dk="' + esc(d.lr) + '"><div class="grow"><div class="bold mono">' + esc(d.lr) + '</div><div class="muted small">' + d.lines + (d.lines === 1 ? ' line' : ' lines') + (d.lrDate ? ' · LR date ' + esc(C.fmtDay(d.lrDate)) : '') + '</div></div>' + App.statusChip(d.status) + '</div>'; }).join('') + '</div>';
-      if (ds.invoices.length) dkHtml += '<h3>Invoices</h3><div class="list">' + ds.invoices.map(function (d) { return '<div class="item click" data-inv="' + esc(d.invoice) + '"><div class="grow"><div class="bold mono">' + esc(d.invoice) + '</div><div class="muted small">' + (d.lr ? 'Docket ' + esc(d.lr) : 'Not booked yet') + ' · ' + d.lines + (d.lines === 1 ? ' line' : ' lines') + '</div></div>' + (d.lr ? App.statusChip(d.status) : '') + '</div>'; }).join('') + '</div>';
+      if (ds.dockets.length) dkHtml += '<h3>Dockets</h3><div class="list">' + ds.dockets.map(function (d) { return '<div class="item click" data-dk="' + esc(d.lr) + '"><div class="grow"><div class="bold mono">' + esc(d.lr) + '</div><div class="muted small">' + d.lines + (d.lines === 1 ? ' line' : ' lines') + (d.lrDate ? ' · LR date ' + esc(C.fmtDay(d.lrDate)) : '') + '</div></div>' + App.statusChip(d.status, d.arrival) + '</div>'; }).join('') + '</div>';
+      if (ds.invoices.length) dkHtml += '<h3>Invoices</h3><div class="list">' + ds.invoices.map(function (d) { return '<div class="item click" data-inv="' + esc(d.invoice) + '"><div class="grow"><div class="bold mono">' + esc(d.invoice) + '</div><div class="muted small">' + (d.lr ? 'Docket ' + esc(d.lr) : 'Not booked yet') + ' · ' + d.lines + (d.lines === 1 ? ' line' : ' lines') + '</div></div>' + (d.lr ? App.statusChip(d.status, d.arrival) : '') + '</div>'; }).join('') + '</div>';
       if ((App.can('searchDockets') || App.can('docketGrn')) && App.open() && /^[0-9 ]{4,}$/.test(q)) partsHtml += '<p class="muted small" style="margin-top:12px">Press Enter to search everything, including finished and archived dockets.</p>';
       html = dkHtml + partsHtml;
       res.innerHTML = html;
@@ -858,7 +861,7 @@
         if (!tr.length) html += '<div class="card muted">Nothing in transit for this part.</div>';
         else {
           // a docket that has already arrived (or been combined) is flagged, even though its lines are still on the transit sheet until GRN
-          var dst = {}; try { var oc = JSON.parse(ls(cacheKey('openDockets')) || 'null'); if (oc) oc.d.dockets.forEach(function (x) { dst[x.lr] = x.status; if (x.pomsLr) dst[x.pomsLr] = x.status; }); } catch (e) { /* none */ }
+          var dst = {}; try { var oc = JSON.parse(ls(cacheKey('openDockets')) || 'null'); if (oc) oc.d.dockets.forEach(function (x) { dst[x.lr] = x.arrival || x.status; if (x.pomsLr) dst[x.pomsLr] = x.arrival || x.status; }); } catch (e) { /* none */ }
           html += '<div class="card"><div class="list">' + tr.map(function (t) {
           var mark = t.ppo ? (App.lists.marks[t.ppo] || '') : '', exp = C.expectedDate(t.lrDate), flag = t.lr && dst[t.lr] ? App.statusChip(dst[t.lr]) : '';
           var rowGo = t.lr && (App.can('docketGrn') || App.can('searchDockets') || App.can('combinedGrn')) ? ' click" data-go="#/docket/' + encodeURIComponent(t.lr) : '';   // the whole row opens the docket
