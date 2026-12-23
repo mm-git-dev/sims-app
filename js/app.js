@@ -866,7 +866,7 @@
           html += '<div class="card"><div class="list" id="pTrList">' + tr.map(function (t) {
           var mark = t.ppo ? (App.lists.marks[t.ppo] || '') : '', exp = C.expectedDate(t.lrDate), flag = t.lr && dst[t.lr] ? App.statusChip(dst[t.lr]) : '';
           var rowGo = t.lr && (App.can('docketGrn') || App.can('searchDockets') || App.can('combinedGrn')) ? ' click" data-go="#/docket/' + encodeURIComponent(t.lr) : '';   // the whole row opens the docket
-          return '<div class="item' + rowGo + '"' + (t.lr ? ' data-tlr="' + esc(t.lr) + '"' : '') + '><div class="grow"><div class="bold mono">' + (t.lr ? 'LR ' + App.lrLink(t.lr) : 'Not booked yet') + '</div><div class="small muted">' + (flag ? 'Docket arrived at the warehouse' : 'Expected ' + (exp ? esc(C.fmtDay(exp)) : '—')) + '</div></div>' + flag +
+          return '<div class="item' + rowGo + '"' + (t.lr ? ' data-tlr="' + esc(t.lr) + '" data-tld="' + (Number(t.lrDate) || 0) + '"' : '') + '><div class="grow"><div class="bold mono">' + (t.lr ? 'LR ' + App.lrLink(t.lr) : 'Not booked yet') + '</div><div class="small muted">' + (flag ? 'Docket arrived at the warehouse' : 'Expected ' + (exp ? esc(C.fmtDay(exp)) : '—')) + '</div></div>' + flag +
             (mark ? '<span class="chip acc">' + esc(mark) + '</span>' : '') + '<div class="bold" style="font-size:20px">× ' + esc(t.qty) + '</div></div>';
         }).join('') + '</div></div>';
         }
@@ -881,12 +881,19 @@
           $$('[data-tlr]', view).forEach(function (row) { if (done[row.dataset.tlr] && !$('.chip.ok', row)) row.lastElementChild.insertAdjacentHTML('beforebegin', tag); delete done[row.dataset.tlr]; });
           var left = Object.keys(done).map(function (k) { return done[k]; });   // dockets where this part is already GRN'd and nothing of it is left on the sheet
           if (!left.length) return;
-          var lh = left.map(function (x) {
+          function lineHtml(x) {
             var go = App.can('docketGrn') || App.can('searchDockets') || App.can('combinedGrn');
             return '<div class="item' + (go ? ' click" data-go="#/docket/' + encodeURIComponent(x.lr) : '') + '"><div class="grow"><div class="bold mono">LR ' + App.lrLink(x.lr) + '</div><div class="small muted">GRN done for this part, ' + esc(C.fmtDay(x.grnDate)) + '</div></div>' + (x.arrival !== 'Not arrived' ? App.statusChip(x.arrival) + ' ' : '') + tag + '<div class="bold" style="font-size:20px">× ' + esc(x.qty) + '</div></div>';
-          }).join('');
+          }
+          var lh = left.map(lineHtml).join('');
           var lst = $('#pTrList'), none = $('#pTrNone');
-          if (lst) lst.insertAdjacentHTML('beforeend', lh); else if (none) none.outerHTML = '<div class="card"><div class="list" id="pTrList">' + lh + '</div></div>';
+          if (lst) {      // keep the list in LR date order: each new row goes in front of the first row with a later LR date
+            left.forEach(function (x) {
+              var tmp = document.createElement('div'); tmp.innerHTML = lineHtml(x); var el = tmp.firstChild, before = null;
+              $$('[data-tld]', lst).some(function (r) { if (Number(r.dataset.tld) > (Number(x.lrDate) || 0)) { before = r; return true; } return false; });
+              lst.insertBefore(el, before);
+            });
+          } else if (none) none.outerHTML = '<div class="card"><div class="list" id="pTrList">' + lh + '</div></div>';
           $$('[data-go]', view).forEach(function (el) { el.onclick = function () { App.go(el.dataset.go); }; });
         }, { silent: true, noStatus: true }).catch(function () {});
       }
