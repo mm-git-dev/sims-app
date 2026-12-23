@@ -139,7 +139,7 @@
           var el = $('#dopen'); if (!el || my !== openSeq) return;
           if (!d.dockets.length) { el.innerHTML = '<span class="muted">No open dockets.</span>'; return; }
           el.innerHTML = '<div class="list">' + d.dockets.map(function (x) {
-            return '<div class="item click" data-lr="' + esc(x.lr) + '"><div class="grow"><div class="bold mono">' + esc(x.lr) + '</div><div class="small muted">' + esc(stamp(x.arrivedAt)) + ' · ' + x.done + ' of ' + x.total + ' lines GRN\'d</div><div style="margin-top:4px">' + flagChips(x.flags) + '</div></div>' + chipFor(x.status) + '</div>';
+            return '<div class="item click" data-lr="' + esc(x.lr) + '"><div class="grow"><div class="bold mono">' + esc(x.lr) + '</div><div class="small muted">' + esc(stamp(x.arrivedAt)) + ' · ' + x.done + ' of ' + x.total + ' lines GRN\'d</div><div style="margin-top:4px">' + flagChips(x.flags) + '</div></div>' + chipFor(x.status, x.arrival) + '</div>';
           }).join('') + '</div>';
           $$('[data-lr]', el).forEach(function (d) { d.onclick = function () { App.go('#/docket/' + encodeURIComponent(d.dataset.lr)); }; });
         }
