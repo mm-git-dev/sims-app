@@ -164,6 +164,7 @@ var SIMS_CORE = (function () {
     var compact = s.replace(/\s+/g, '');
     if (/^\d+$/.test(compact)) {
       if (ctx.isPart && ctx.isPart(compact)) return { kind: 'part', value: compact };
+      if (compact.length < 7) return { kind: 'ignore', value: compact };   // box-count code on the label (e.g. 0403 = box 4 of 3): nothing to open
       if (/^926\d{6}$/.test(compact)) return { kind: 'delivery', value: compact, hint: 'Scan the Case No barcode instead.' };
       if (/^\d{8}$/.test(compact)) return { kind: 'case', value: compact };
       if (/^(\d{9}|\d{11}|\d{12})$/.test(compact)) return { kind: 'docket', value: compact };
