@@ -858,7 +858,7 @@
         if ((!loc || loc.none) && fb) loc = C.location(fb.rack, fb.bin);
         html += '<div class="card"><div class="kv"><div>Location</div><div class="bold" style="font-size:22px">' + (loc && !loc.none ? esc(loc.text) : '<span class="muted">No location</span>') + '</div></div></div>';
         var tr = App.lists.transitBy.get(p.part) || [];
-        html += '<h3>In transit</h3>';
+        html += '<h3 id="pTr">In transit</h3>';
         if (!tr.length) html += '<div class="card muted">Nothing in transit for this part.</div>';
         else {
           // a docket that has already arrived (or been combined) is flagged, even though its lines are still on the transit sheet until GRN
@@ -872,15 +872,11 @@
         }
       }
       var grnOn = App.can('partLocation') && App.open();
-      html += (grnOn ? '<div id="pGrn"></div>' : '') + '<div class="row" style="margin-top:14px"><button class="btn pri hide" id="pNext">Scan next part</button></div>';
+      html += '<div class="row" style="margin-top:14px"><button class="btn pri hide" id="pNext">Scan next part</button></div>';
       view.innerHTML = html; App.feedback(true);
-      if (grnOn) {      // parts already received (GRN'd): shows after the page is up, so the page itself opens at once
-        var openN = (App.lists.transitBy.get(p.part) || []).length;
+      if (grnOn && (App.lists.transitBy.get(p.part) || []).length) {      // some of this part is already GRN'd while the rest is still in transit: say so next to "In transit" (after the page is up, so it opens at once)
         App.swr('partGrns:' + p.part, function () { return api('partGrns', { part: p.part }); }, function (d) {
-          var el = $('#pGrn'); if (!el || !d.grns.length) return;
-          el.innerHTML = '<h3>GRN done' + (openN ? ' <span class="chip ok">Partly GRN\'d</span>' : '') + '</h3><div class="card"><div class="list">' + d.grns.map(function (g) {
-            return '<div class="item"><div class="grow"><div class="bold mono">' + esc(g.invoice) + '</div><div class="small muted">' + (g.lr ? 'LR ' + esc(g.lr) + ' · ' : '') + 'GRN ' + esc(C.fmtDay(g.grnDate)) + '</div></div><div class="bold" style="font-size:20px;color:var(--ok)">× ' + esc(g.qty) + '</div></div>';
-          }).join('') + '</div>' + (d.count > d.grns.length ? '<div class="small muted" style="margin-top:6px">Latest ' + d.grns.length + ' of ' + d.count + '</div>' : '') + '</div>';
+          var h = $('#pTr'); if (h && d.count && !$('.chip', h)) h.insertAdjacentHTML('beforeend', ' <span class="chip ok">Partly GRN\'d</span>');
         }, { silent: true, noStatus: true }).catch(function () {});
       }
       $$('[data-go]', view).forEach(function (el) { el.onclick = function () { App.go(el.dataset.go); }; });
