@@ -858,7 +858,7 @@
         if ((!loc || loc.none) && fb) loc = C.location(fb.rack, fb.bin);
         html += '<div class="card"><div class="kv"><div>Location</div><div class="bold" style="font-size:22px">' + (loc && !loc.none ? esc(loc.text) : '<span class="muted">No location</span>') + '</div></div></div>';
         var tr = App.lists.transitBy.get(p.part) || [];
-        html += '<h3 id="pTr">In transit</h3>';
+        html += '<h3>In transit</h3>';
         if (!tr.length) html += '<div class="card muted">Nothing in transit for this part.</div>';
         else {
           // a docket that has already arrived (or been combined) is flagged, even though its lines are still on the transit sheet until GRN
@@ -866,7 +866,7 @@
           html += '<div class="card"><div class="list">' + tr.map(function (t) {
           var mark = t.ppo ? (App.lists.marks[t.ppo] || '') : '', exp = C.expectedDate(t.lrDate), flag = t.lr && dst[t.lr] ? App.statusChip(dst[t.lr]) : '';
           var rowGo = t.lr && (App.can('docketGrn') || App.can('searchDockets') || App.can('combinedGrn')) ? ' click" data-go="#/docket/' + encodeURIComponent(t.lr) : '';   // the whole row opens the docket
-          return '<div class="item' + rowGo + '"><div class="grow"><div class="bold mono">' + (t.lr ? 'LR ' + App.lrLink(t.lr) : 'Not booked yet') + '</div><div class="small muted">' + (flag ? 'Docket arrived at the warehouse' : 'Expected ' + (exp ? esc(C.fmtDay(exp)) : '—')) + '</div></div>' + flag +
+          return '<div class="item' + rowGo + '"' + (t.lr ? ' data-tlr="' + esc(t.lr) + '"' : '') + '><div class="grow"><div class="bold mono">' + (t.lr ? 'LR ' + App.lrLink(t.lr) : 'Not booked yet') + '</div><div class="small muted">' + (flag ? 'Docket arrived at the warehouse' : 'Expected ' + (exp ? esc(C.fmtDay(exp)) : '—')) + '</div></div>' + flag +
             (mark ? '<span class="chip acc">' + esc(mark) + '</span>' : '') + '<div class="bold" style="font-size:20px">× ' + esc(t.qty) + '</div></div>';
         }).join('') + '</div></div>';
         }
@@ -876,7 +876,8 @@
       view.innerHTML = html; App.feedback(true);
       if (grnOn && (App.lists.transitBy.get(p.part) || []).length) {      // some of this part is already GRN'd while the rest is still in transit: say so next to "In transit" (after the page is up, so it opens at once)
         App.swr('partGrns:' + p.part, function () { return api('partGrns', { part: p.part }); }, function (d) {
-          var h = $('#pTr'); if (h && d.count && !$('.chip', h)) h.insertAdjacentHTML('beforeend', ' <span class="chip ok">Partly GRN\'d</span>');
+          var done = {}; (d.lrs || []).forEach(function (x) { done[x] = 1; });
+          $$('[data-tlr]', view).forEach(function (row) { if (done[row.dataset.tlr] && !$('.chip.ok', row)) row.lastElementChild.insertAdjacentHTML('beforebegin', '<span class="chip ok">Partly GRN\'d</span>'); });
         }, { silent: true, noStatus: true }).catch(function () {});
       }
       $$('[data-go]', view).forEach(function (el) { el.onclick = function () { App.go(el.dataset.go); }; });
