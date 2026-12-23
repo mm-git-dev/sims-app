@@ -724,7 +724,7 @@
     opts = opts || {};
     var o = overlay(opts.title || 'Scan', '');
     var ob = $('.ob', o.el); ob.style.cssText = 'padding:0;max-width:none;display:flex;flex-direction:column';
-    ob.innerHTML = '<div class="scanwrap"><video playsinline muted></video><div class="scanframe"></div><div class="scanmsg" id="smsg">Point the camera at a barcode or QR code</div></div>' +
+    ob.innerHTML = '<div class="scanwrap"><video playsinline muted></video><div class="scanframe"></div><button class="scanflash hide" id="sflash" type="button" aria-label="Flash">&#9889; Flash</button><div class="scanmsg" id="smsg">Point the camera at a barcode or QR code</div></div>' +
       (opts.footer ? '<div style="padding:10px 14px" id="sfoot">' + opts.footer + '</div>' : '') +
       '<div style="padding:12px 14px;border-top:1px solid var(--line)"><div class="row"><input type="text" id="smanual" placeholder="Or type a number" style="flex:1" autocapitalize="characters"><button class="btn pri" id="sgo">Go</button></div></div>';
     var video = $('video', ob), stream = null, stopped = false, last = '', lastAt = 0, detector = null, reader = null, timer = null;
@@ -744,6 +744,10 @@
     navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } }, audio: false }).then(function (s) {
       if (stopped) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
       stream = s; video.srcObject = s; video.play();
+      try {                                          // phone flash (torch), only on phones whose camera has one
+        var tr = s.getVideoTracks()[0], cap = tr.getCapabilities ? tr.getCapabilities() : {}, fb = $('#sflash', ob), on = false;
+        if (cap.torch && fb) { fb.classList.remove('hide'); fb.onclick = function () { on = !on; tr.applyConstraints({ advanced: [{ torch: on }] }).then(function () { fb.classList.toggle('on', on); }).catch(function () { on = !on; }); }; }
+      } catch (e) { /* no flash */ }
       if ('BarcodeDetector' in window) {
         return BarcodeDetector.getSupportedFormats().then(function (f) {
           var want = ['code_128', 'qr_code', 'code_39', 'ean_13'].filter(function (x) { return f.indexOf(x) >= 0; });
