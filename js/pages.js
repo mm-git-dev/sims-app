@@ -145,8 +145,8 @@
           var byAge = function (a, b) { return a.arrivedAt - b.arrivedAt; };
           var arr = d.dockets.filter(function (x) { return x.arrival === 'Arrived'; }).sort(byAge), comb = d.dockets.filter(function (x) { return x.arrival === 'Combined'; }).sort(byAge), rest = d.dockets.filter(function (x) { return x.arrival !== 'Arrived' && x.arrival !== 'Combined'; }).sort(byAge);
           el.innerHTML = '<div class="list">' + (arr.length ? arr.map(openRow).join('') : '<span class="muted">No arrived dockets waiting.</span>') + '</div>' +
-            '<details class="card"><summary>Combined, GRN pending (' + comb.length + ')</summary>' + (comb.length ? '<div class="list" style="margin-top:8px">' + comb.map(openRow).join('') + '</div>' : '<p class="muted">None.</p>') + '</details>' +
-            (rest.length ? '<details class="card"><summary>Other (' + rest.length + ')</summary><div class="list" style="margin-top:8px">' + rest.map(openRow).join('') + '</div></details>' : '');
+            '<details style="margin-top:12px"><summary>Combined, GRN pending (' + comb.length + ')</summary>' + (comb.length ? '<div class="list" style="margin-top:8px">' + comb.map(openRow).join('') + '</div>' : '<p class="muted">None.</p>') + '</details>' +
+            (rest.length ? '<details style="margin-top:12px"><summary>Other (' + rest.length + ')</summary><div class="list" style="margin-top:8px">' + rest.map(openRow).join('') + '</div></details>' : '');
           $$('[data-lr]', el).forEach(function (d) { d.onclick = function () { App.go('#/docket/' + encodeURIComponent(d.dataset.lr)); }; });
         }
       }
