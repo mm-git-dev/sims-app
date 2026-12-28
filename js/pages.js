@@ -138,9 +138,15 @@
         function drawOpen(d) {
           var el = $('#dopen'); if (!el || my !== openSeq) return;
           if (!d.dockets.length) { el.innerHTML = '<span class="muted">No open dockets.</span>'; return; }
-          el.innerHTML = '<div class="list">' + d.dockets.map(function (x) {
+          function openRow(x) {
             return '<div class="item click" data-lr="' + esc(x.lr) + '"><div class="grow"><div class="bold mono">' + esc(x.lr) + '</div><div class="small muted">' + esc(stamp(x.arrivedAt)) + ' · ' + x.done + ' of ' + x.total + ' lines GRN\'d</div><div style="margin-top:4px">' + App.grnChip(x.status) + flagChips(x.flags) + '</div></div>' + chipFor(x.status, x.arrival, true) + '</div>';
-          }).join('') + '</div>';
+          }
+          // grouped by the docket's own status so the page stays short; each group is a drop-down, oldest arrival first (the list arrives sorted that way)
+          var groups = [['Arrived', 'Arrived'], ['Combined', 'Combined']], rest = d.dockets.filter(function (x) { return x.arrival !== 'Arrived' && x.arrival !== 'Combined'; });
+          el.innerHTML = groups.map(function (g) {
+            var items = d.dockets.filter(function (x) { return x.arrival === g[0]; }).sort(function (a, b) { return a.arrivedAt - b.arrivedAt; });
+            return '<details class="card"><summary>' + g[1] + ' (' + items.length + ')</summary>' + (items.length ? '<div class="list" style="margin-top:8px">' + items.map(openRow).join('') + '</div>' : '<p class="muted">None.</p>') + '</details>';
+          }).join('') + (rest.length ? '<details class="card"><summary>Other (' + rest.length + ')</summary><div class="list" style="margin-top:8px">' + rest.map(openRow).join('') + '</div></details>' : '');
           $$('[data-lr]', el).forEach(function (d) { d.onclick = function () { App.go('#/docket/' + encodeURIComponent(d.dataset.lr)); }; });
         }
       }
@@ -283,13 +289,14 @@
       function row(x, comb) {
         return '<label class="item"><input type="checkbox" data-lr="' + esc(x.lr) + '" data-c="' + (comb ? 1 : 0) + '"' + (sel[x.lr] ? ' checked' : '') + '><div class="grow"><div class="bold mono">' + esc(x.lr) + '</div><div class="small muted">Arrived ' + esc(stamp(x.arrivedAt)) + ' · ' + esc(x.boxes) + ' boxes' + (x.done ? ' · ' + x.done + ' of ' + x.total + ' lines GRN\'d' : '') + '</div>' + (x.status === "Partly GRN'd" ? '<div style="margin-top:4px">' + App.grnChip(x.status) + '</div>' : '') + '</div>' + chipFor(x.status, x.arrival, true) + '</label>';
       }
+      function batchRow(b) { return '<div class="item"><div class="grow"><div class="bold">' + esc(b.name) + '</div><div class="small muted">' + esc(stamp(b.at)) + ' · ' + esc(b.by + (b.label ? ' (' + b.label + ')' : '')) + ' · ' + b.count + ' dockets</div></div><button class="btn" data-rb="' + esc(b.id) + '">Reprint</button></div>'; }
       function draw(d) {
         var el = $('#cbody'); if (!el) return;
         Object.keys(sel).forEach(function (k) { var ok = d.pending.concat(d.combined).some(function (x) { return x.lr === k; }); if (!ok) delete sel[k]; });
         el.innerHTML =
           '<h3>Arrived dockets (oldest first)</h3><div class="card">' + (d.pending.length ? '<div class="list">' + d.pending.map(function (x) { return row(x, false); }).join('') + '</div>' : '<span class="muted">No arrived dockets waiting.</span>') + '</div>' +
           '<details class="card"><summary>Already combined, GRN pending (' + d.combined.length + ')</summary>' + (d.combined.length ? '<div class="list" style="margin-top:8px">' + d.combined.map(function (x) { return row(x, true); }).join('') + '</div>' : '<p class="muted">None.</p>') + '</details>' +
-          '<h3>Recent batches</h3><div class="card">' + (d.recent.length ? '<div class="list">' + d.recent.map(function (b) { return '<div class="item"><div class="grow"><div class="bold">' + esc(b.name) + '</div><div class="small muted">' + esc(stamp(b.at)) + ' · ' + esc(b.by + (b.label ? ' (' + b.label + ')' : '')) + ' · ' + b.count + ' dockets</div></div><button class="btn" data-rb="' + esc(b.id) + '">Reprint</button></div>'; }).join('') + '</div>' : '<span class="muted">No batches yet.</span>') + '</div>' +
+          '<h3>Recent batches</h3><div class="card">' + (d.recent.length ? '<div class="list">' + d.recent.slice(0, 3).map(batchRow).join('') + '</div>' + (d.recent.length > 3 ? '<details style="margin-top:8px"><summary>Older batches (' + (d.recent.length - 3) + ')</summary><div class="list" style="margin-top:8px">' + d.recent.slice(3).map(batchRow).join('') + '</div></details>' : '') : '<span class="muted">No batches yet.</span>') + '</div>' +
           '<details class="card" id="addBox"' + (addDraft.lr ? ' open' : '') + '><summary>Add a docket not yet printed</summary><label class="f">Docket number</label><input type="text" id="aLr" inputmode="numeric" value="' + esc(addDraft.lr) + '">' +
           '<label class="f">Total boxes as per docket</label><input type="number" id="aBoxes" inputmode="numeric" min="1" value="' + esc(addDraft.boxes) + '"><div class="row"><div class="grow"><label class="f">Damaged (−1 = not entered)</label><input type="number" id="aDm" inputmode="numeric" value="' + esc(addDraft.dm) + '"></div><div class="grow"><label class="f">Short (−1 = not entered)</label><input type="number" id="aSh" inputmode="numeric" value="' + esc(addDraft.sh) + '"></div></div>' +
           '<label class="item"><input type="checkbox" id="aAlso"' + (addDraft.also ? ' checked' : '') + '><span>Also print the Docket GRN sheet</span></label><button class="btn pri" id="aGo">Add to batch</button></details>' +
