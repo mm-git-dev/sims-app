@@ -44,7 +44,7 @@
     perm: 'docketGrn',
     render: function (view, r) {
       view.innerHTML = '<div class="card"><label class="f" style="margin-top:0">Docket number</label><div class="row"><input type="text" id="dlr" class="grow" inputmode="numeric" placeholder="Docket number" autocomplete="off">' +
-        '<button class="btn hide" id="dScan">Scan</button><button class="btn pri" id="dGo">Go</button></div><div id="dsug"></div></div><div id="dstep"></div><h3>Open dockets</h3><div class="card" id="dopen"><span class="spinner"></span></div>';
+        '<button class="btn hide" id="dScan">Scan</button><button class="btn pri" id="dGo">Go</button></div><div id="dsug"></div></div><div id="dstep"></div><h3>Active dockets</h3><div class="card" id="dopen"><span class="spinner"></span></div>' + (App.can('docketHistory') ? '<details id="dinact" style="margin-top:12px"><summary>Inactive dockets</summary><div id="dinactBody" class="muted" style="margin-top:8px">Loading…</div></details>' : '');
       var inp = $('#dlr'), step = $('#dstep'), podDoc = null, sug = $('#dsug');
       inp.setAttribute('enterkeyhint', 'go');
       function go() { var v = inp.value.replace(/\s+/g, ''); sug.innerHTML = ''; if (v) lookup(v); }
@@ -150,6 +150,20 @@
           $$('[data-lr]', el).forEach(function (d) { d.onclick = function () { App.go('#/docket/' + encodeURIComponent(d.dataset.lr)); }; });
         }
       }
+      // Inactive = every line GRN'd. Loaded only when the drop-down is opened, newest GRN first; only for users who may see old dockets.
+      var inEl = $('#dinact'), inDone = false;
+      if (inEl) inEl.addEventListener('toggle', function () {
+        if (!inEl.open || inDone) return;
+        App.swr('inactiveDockets', function () { return api('inactiveDockets'); }, function (d) {
+          inDone = true; var b = $('#dinactBody'); if (!b) return;
+          if (!d.dockets.length) { b.innerHTML = '<span class="muted">None yet.</span>'; return; }
+          b.className = '';
+          b.innerHTML = '<div class="list">' + d.dockets.map(function (x) {
+            return '<div class="item click" data-lr="' + esc(x.lr) + '"><div class="grow"><div class="bold mono">' + esc(x.lr) + '</div><div class="small muted">GRN ' + (x.grnDate ? esc(C.fmtDay(x.grnDate)) : '—') + ' · ' + esc(x.boxes) + ' boxes</div></div><span class="chip ok">GRN Done</span></div>';
+          }).join('') + '</div>' + (d.total > d.dockets.length ? '<p class="small muted">Latest ' + d.dockets.length + ' of ' + d.total + '. Older ones: Docket History.</p>' : '');
+          $$('[data-lr]', b).forEach(function (el) { el.onclick = function () { App.go('#/docket/' + encodeURIComponent(el.dataset.lr)); }; });
+        }, {}).catch(function (e) { var b = $('#dinactBody'); if (b) b.innerHTML = '<span class="err">' + esc(e.message) + '</span>'; });
+      });
       loadOpen();
       App.live(function () { loadOpen(false); });
       if (r.q.lr) lookup(r.q.lr); else inp.focus();
