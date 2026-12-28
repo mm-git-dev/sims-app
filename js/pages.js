@@ -141,12 +141,12 @@
           function openRow(x) {
             return '<div class="item click" data-lr="' + esc(x.lr) + '"><div class="grow"><div class="bold mono">' + esc(x.lr) + '</div><div class="small muted">' + esc(stamp(x.arrivedAt)) + ' · ' + x.done + ' of ' + x.total + ' lines GRN\'d</div><div style="margin-top:4px">' + App.grnChip(x.status) + flagChips(x.flags) + '</div></div>' + chipFor(x.status, x.arrival, true) + '</div>';
           }
-          // grouped by the docket's own status so the page stays short; each group is a drop-down, oldest arrival first (the list arrives sorted that way)
-          var groups = [['Arrived', 'Arrived'], ['Combined', 'Combined']], rest = d.dockets.filter(function (x) { return x.arrival !== 'Arrived' && x.arrival !== 'Combined'; });
-          el.innerHTML = groups.map(function (g) {
-            var items = d.dockets.filter(function (x) { return x.arrival === g[0]; }).sort(function (a, b) { return a.arrivedAt - b.arrivedAt; });
-            return '<details class="card"><summary>' + g[1] + ' (' + items.length + ')</summary>' + (items.length ? '<div class="list" style="margin-top:8px">' + items.map(openRow).join('') + '</div>' : '<p class="muted">None.</p>') + '</details>';
-          }).join('') + (rest.length ? '<details class="card"><summary>Other (' + rest.length + ')</summary><div class="list" style="margin-top:8px">' + rest.map(openRow).join('') + '</div></details>' : '');
+          // Arrived dockets are shown; Combined ones sit in a drop-down below (like Combined GRN); any other status gets its own drop-down. Oldest arrival first.
+          var byAge = function (a, b) { return a.arrivedAt - b.arrivedAt; };
+          var arr = d.dockets.filter(function (x) { return x.arrival === 'Arrived'; }).sort(byAge), comb = d.dockets.filter(function (x) { return x.arrival === 'Combined'; }).sort(byAge), rest = d.dockets.filter(function (x) { return x.arrival !== 'Arrived' && x.arrival !== 'Combined'; }).sort(byAge);
+          el.innerHTML = '<div class="list">' + (arr.length ? arr.map(openRow).join('') : '<span class="muted">No arrived dockets waiting.</span>') + '</div>' +
+            '<details class="card"><summary>Combined, GRN pending (' + comb.length + ')</summary>' + (comb.length ? '<div class="list" style="margin-top:8px">' + comb.map(openRow).join('') + '</div>' : '<p class="muted">None.</p>') + '</details>' +
+            (rest.length ? '<details class="card"><summary>Other (' + rest.length + ')</summary><div class="list" style="margin-top:8px">' + rest.map(openRow).join('') + '</div></details>' : '');
           $$('[data-lr]', el).forEach(function (d) { d.onclick = function () { App.go('#/docket/' + encodeURIComponent(d.dataset.lr)); }; });
         }
       }
